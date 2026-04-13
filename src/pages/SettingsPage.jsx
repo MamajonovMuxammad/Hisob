@@ -95,7 +95,7 @@ export default function SettingsPage() {
           <div style={{ background: '#0F1117', border: '1px solid #2D3748', borderRadius: 10, padding: '12px 14px', fontFamily: 'monospace', fontSize: 12, lineHeight: 2 }}>
             <div style={{ color: '#68d391' }}>VITE_SUPABASE_URL=...</div>
             <div style={{ color: '#68d391' }}>VITE_SUPABASE_ANON_KEY=...</div>
-            <div style={{ color: '#90cdf4' }}>GEMINI_API_KEY=...</div>
+            <div style={{ color: '#90cdf4' }}>NVIDIA_API_KEY=...</div>
           </div>
           <a
             href="https://supabase.com/dashboard"
@@ -111,7 +111,7 @@ export default function SettingsPage() {
             Проект готов к деплою. Добавьте env переменные в настройках проекта на Vercel.
           </p>
           <div className="alert alert-info" style={{ marginBottom: 12 }}>
-            Gemini API ключ хранится только на сервере (serverless function), не в браузере.
+            NVIDIA API ключ хранится только на сервере (serverless function), не в браузере.
           </div>
           <a
             href="https://vercel.com/new"

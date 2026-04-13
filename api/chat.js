@@ -4,7 +4,6 @@ export default async function handler(req, res) {
   }
 
   const { messages, files } = req.body;
-  // files: [{ base64: '...', mime_type: 'image/jpeg' }]
 
   const SYSTEM_PROMPT = `Ты профессиональный бухгалтер в Узбекистане с опытом 15 лет.
 
@@ -115,56 +114,59 @@ totalWords — сумма прописью на русском языке.
 Отвечай на языке пользователя (рус/узб).`;
 
   try {
-    // Build history (all messages except last user message)
     const historyMsgs = messages.slice(0, -1)
     const lastMsg = messages[messages.length - 1]
 
-    // Build parts for the last user message
-    const lastParts = []
-
-    const textContent = lastMsg?.text || ''
-    if (textContent) {
-      lastParts.push({ text: textContent })
-    }
-
-    // Add files as inline_data
-    if (files && files.length > 0) {
-      for (const f of files) {
-        lastParts.push({
-          inline_data: {
-            mime_type: f.mime_type,
-            data: f.base64,
-          }
-        })
-      }
-      // If no text, add auto-prompt
-      if (!textContent) {
-        lastParts.unshift({
-          text: 'Проанализируй этот документ/изображение как бухгалтер. Извлеки все данные и предложи что с ними сделать (создать документ, рассчитать налог, занести в учёт и т.д.)'
-        })
-      }
-    }
-
-    // History contents
     const historyContents = historyMsgs.map(m => ({
-      role: m.role === 'ai' ? 'model' : 'user',
-      parts: [{ text: m.text || '' }],
+      role: m.role === 'ai' ? 'assistant' : 'user',
+      content: m.text || '',
     }))
 
-    const contents = [
+    let lastContent
+    const textContent = lastMsg?.text || ''
+    const hasFiles = files && files.length > 0
+
+    if (hasFiles) {
+      const parts = []
+
+      const autoPrompt = textContent ||
+        'Проанализируй этот документ/изображение как бухгалтер. Извлеки все данные и предложи что с ними сделать (создать документ, рассчитать налог, занести в учёт и т.д.)'
+      parts.push({ type: 'text', text: autoPrompt })
+
+      for (const f of files) {
+        parts.push({
+          type: 'image_url',
+          image_url: {
+            url: `data:${f.mime_type};base64,${f.base64}`,
+          },
+        })
+      }
+      lastContent = parts
+    } else {
+      lastContent = textContent
+    }
+
+    const apiMessages = [
+      { role: 'system', content: SYSTEM_PROMPT },
       ...historyContents,
-      { role: 'user', parts: lastParts },
+      { role: 'user', content: lastContent },
     ]
 
+    const MODEL = process.env.NVIDIA_MODEL || 'meta/llama-3.3-70b-instruct'
+
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${process.env.GEMINI_API_KEY}`,
+      'https://integrate.api.nvidia.com/v1/chat/completions',
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${process.env.NVIDIA_API_KEY}`,
+        },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-          contents,
-          generationConfig: { temperature: 0.7, maxOutputTokens: 4096 },
+          model: MODEL,
+          messages: apiMessages,
+          temperature: 0.7,
+          max_tokens: 4096,
         }),
       }
     );
@@ -172,10 +174,10 @@ totalWords — сумма прописью на русском языке.
     const data = await response.json();
 
     if (data.error) {
-      return res.status(500).json({ error: data.error.message });
+      return res.status(500).json({ error: data.error.message || data.error });
     }
 
-    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const text = data.choices?.[0]?.message?.content || '';
     return res.status(200).json({ text });
   } catch (err) {
     return res.status(500).json({ error: err.message });

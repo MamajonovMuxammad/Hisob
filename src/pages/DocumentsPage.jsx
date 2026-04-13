@@ -418,7 +418,7 @@ async function callAI(payload, settings) {
 Верни строго в формате [DOCUMENT]...[/DOCUMENT] с валидным JSON.`
   }
 
-  const res = await fetch('/api/gemini', {
+  const res = await fetch('/api/chat', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ messages: [{ role: 'user', text: prompt }] }),

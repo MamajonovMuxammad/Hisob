@@ -343,7 +343,7 @@ export default function ChatPage({ initMsg, clearInitMsg }) {
     }
 
     try {
-      const res = await fetch('/api/gemini', {
+      const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -362,7 +362,7 @@ export default function ChatPage({ initMsg, clearInitMsg }) {
       toast('Ошибка соединения ✗', 'error')
       setMsgs(m => [...m, {
         role: 'ai',
-        text: `❌ Ошибка: ${e.message}\n\nПроверьте что переменная GEMINI_API_KEY указана в настройках Vercel.`,
+        text: `❌ Ошибка: ${e.message}\n\nПроверьте что переменная NVIDIA_API_KEY указана в настройках Vercel.`,
       }])
     } finally {
       setLoading(false)
@@ -454,7 +454,7 @@ export default function ChatPage({ initMsg, clearInitMsg }) {
           <div>
             <h1 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>💬 ИИ-Бухгалтер</h1>
             <div style={{ fontSize: 12, color: '#A0AEC0', marginTop: 2 }}>
-              Gemini AI · Анализирует документы и изображения
+              NVIDIA AI · Анализирует документы и изображения
             </div>
           </div>
         </div>

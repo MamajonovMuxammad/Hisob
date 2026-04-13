@@ -118,7 +118,7 @@ function PayslipModal({ emp, onClose }) {
     const month = new Date().toLocaleString('ru-RU', { month: 'long', year: 'numeric' })
     const prompt = `Составь расчётный лист за ${month} для:\nФИО: ${emp.name}\nДолжность: ${emp.position}\nОклад: ${Number(emp.salary).toLocaleString('ru-RU')} сум\nРассчитай НДФЛ 12%, ИНПС 4%, соцналог 12%, сумму на руки. Оформи как официальный расчётный лист с разделителями по стандартам РУз.`
 
-    fetch('/api/gemini', {
+    fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ messages: [{ role: 'user', text: prompt }] }),
@@ -244,7 +244,7 @@ function PayrollModal({ employees, onClose }) {
 Итого начислено: ${totalGross}, итого налогов: ${totalTax}, итого к выплате: ${totalNet}.
 Верни строго в формате [DOCUMENT]...[/DOCUMENT] с полным JSON типа payroll включая поле items.`
 
-      const res = await fetch('/api/gemini', {
+      const res = await fetch('/api/chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ messages: [{ role: 'user', text: prompt }] }),
       })
