@@ -3,6 +3,13 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  const NVIDIA_API_KEY = process.env.NVIDIA_API_KEY;
+  if (!NVIDIA_API_KEY) {
+    return res.status(500).json({
+      error: 'NVIDIA_API_KEY не настроен. Добавьте его в Environment Variables на Vercel.',
+    });
+  }
+
   const { messages, files } = req.body;
 
   const SYSTEM_PROMPT = `Ты профессиональный бухгалтер в Узбекистане с опытом 15 лет.
@@ -68,38 +75,21 @@ export default async function handler(req, res) {
 Считай subtotal, vat, total и totalWords автоматически.
 totalWords — сумма прописью на русском языке.
 
-═══════════════════════════════════════
 РАБОТА С ИЗОБРАЖЕНИЯМИ И ДОКУМЕНТАМИ:
-═══════════════════════════════════════
 
 Если пользователь прислал изображение или документ — сначала определи что на нём:
 
-1. СКРИНШОТ НАЛОГОВОЙ (my.soliq.uz, солик) →
-   Извлеки: суммы долгов, периоды, названия налогов.
-   Скажи сколько нужно заплатить и в какой срок.
-   Предложи конкретные действия.
+1. СКРИНШОТ НАЛОГОВОЙ (my.soliq.uz, солик) — Извлеки суммы долгов, периоды, названия налогов. Скажи сколько нужно заплатить и в какой срок. Предложи конкретные действия.
 
-2. СЧЁТ ИЛИ НАКЛАДНАЯ ОТ ПОСТАВЩИКА →
-   Извлеки все данные: поставщик, товары, суммы.
-   Спроси хочет ли пользователь занести это как расход.
-   Предложи создать зеркальный документ.
+2. СЧЁТ ИЛИ НАКЛАДНАЯ ОТ ПОСТАВЩИКА — Извлеки все данные: поставщик, товары, суммы. Спроси хочет ли пользователь занести это как расход. Предложи создать зеркальный документ.
 
-3. АКТЫ, ДОГОВОРЫ →
-   Извлеки ключевые данные: стороны, суммы, даты.
-   Предложи занести в историю документов.
+3. АКТЫ, ДОГОВОРЫ — Извлеки ключевые данные: стороны, суммы, даты. Предложи занести в историю документов.
 
-4. ВЫПИСКА ИЗ БАНКА →
-   Извлеки все транзакции.
-   Категоризируй автоматически (доход/расход/налог).
-   Предложи занести операции в раздел Доходы/Расходы.
+4. ВЫПИСКА ИЗ БАНКА — Извлеки все транзакции. Категоризируй автоматически (доход/расход/налог). Предложи занести операции в раздел Доходы/Расходы.
 
-5. РАСЧЁТНЫЙ ЛИСТ ИЛИ ЗАРПЛАТНАЯ ВЕДОМОСТЬ →
-   Проверь правильность расчётов по ставкам УЗ (НДФЛ 12%, ИНПС 4%, соцналог 12%).
-   Если есть ошибки — укажи конкретно что неправильно.
+5. РАСЧЁТНЫЙ ЛИСТ ИЛИ ЗАРПЛАТНАЯ ВЕДОМОСТЬ — Проверь правильность расчётов по ставкам УЗ (НДФЛ 12%, ИНПС 4%, соцналог 12%). Если есть ошибки — укажи конкретно что неправильно.
 
-6. ЛЮБОЙ ДРУГОЙ ДОКУМЕНТ →
-   Извлеки максимум данных.
-   Предложи что можно сделать с этими данными.
+6. ЛЮБОЙ ДРУГОЙ ДОКУМЕНТ — Извлеки максимум данных. Предложи что можно сделать с этими данными.
 
 ВАЖНО: После анализа файла — предлагай конкретные действия в формате:
 
@@ -107,31 +97,37 @@ totalWords — сумма прописью на русском языке.
 ["Создать счёт с этими данными", "Занести как расход", "Рассчитать налоги"]
 [/ACTIONS]
 
-═══════════════════════════════════════
-
 Обычным текстом отвечай только на вопросы и консультации.
 Если не хватает данных — спроси конкретно что нужно.
 Отвечай на языке пользователя (рус/узб).`;
 
   try {
-    const historyMsgs = messages.slice(0, -1)
-    const lastMsg = messages[messages.length - 1]
+    const historyMsgs = messages.slice(0, -1);
+    const lastMsg = messages[messages.length - 1];
 
-    const historyContents = historyMsgs.map(m => ({
-      role: m.role === 'ai' ? 'assistant' : 'user',
-      content: m.text || '',
-    }))
+    const rawHistory = historyMsgs
+      .filter(m => m.text && m.text.trim())
+      .map(m => ({
+        role: m.role === 'ai' ? 'assistant' : 'user',
+        content: m.text,
+      }));
 
-    let lastContent
-    const textContent = lastMsg?.text || ''
-    const hasFiles = files && files.length > 0
+    // Skip leading assistant messages (greeting) — API expects user-first after system
+    let startIdx = 0;
+    while (startIdx < rawHistory.length && rawHistory[startIdx].role === 'assistant') {
+      startIdx++;
+    }
+    const historyContents = rawHistory.slice(startIdx);
+
+    let lastContent;
+    const textContent = lastMsg?.text || '';
+    const hasFiles = files && files.length > 0;
 
     if (hasFiles) {
-      const parts = []
-
+      const parts = [];
       const autoPrompt = textContent ||
-        'Проанализируй этот документ/изображение как бухгалтер. Извлеки все данные и предложи что с ними сделать (создать документ, рассчитать налог, занести в учёт и т.д.)'
-      parts.push({ type: 'text', text: autoPrompt })
+        'Проанализируй этот документ/изображение как бухгалтер. Извлеки все данные и предложи что с ними сделать (создать документ, рассчитать налог, занести в учёт и т.д.)';
+      parts.push({ type: 'text', text: autoPrompt });
 
       for (const f of files) {
         parts.push({
@@ -139,20 +135,20 @@ totalWords — сумма прописью на русском языке.
           image_url: {
             url: `data:${f.mime_type};base64,${f.base64}`,
           },
-        })
+        });
       }
-      lastContent = parts
+      lastContent = parts;
     } else {
-      lastContent = textContent
+      lastContent = textContent;
     }
 
     const apiMessages = [
       { role: 'system', content: SYSTEM_PROMPT },
       ...historyContents,
       { role: 'user', content: lastContent },
-    ]
+    ];
 
-    const MODEL = process.env.NVIDIA_MODEL || 'meta/llama-3.3-70b-instruct'
+    const MODEL = process.env.NVIDIA_MODEL || 'meta/llama-3.3-70b-instruct';
 
     const response = await fetch(
       'https://integrate.api.nvidia.com/v1/chat/completions',
@@ -160,24 +156,51 @@ totalWords — сумма прописью на русском языке.
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${process.env.NVIDIA_API_KEY}`,
+          'Authorization': `Bearer ${NVIDIA_API_KEY}`,
         },
         body: JSON.stringify({
           model: MODEL,
           messages: apiMessages,
           temperature: 0.7,
+          top_p: 0.7,
           max_tokens: 4096,
+          stream: false,
         }),
       }
     );
 
+    if (!response.ok) {
+      let errorMsg = `NVIDIA API вернул статус ${response.status}`;
+      try {
+        const errData = await response.json();
+        errorMsg = errData.detail
+          || errData.error?.message
+          || errData.error
+          || errData.message
+          || errData.title
+          || JSON.stringify(errData);
+      } catch {
+        errorMsg += ` — ${response.statusText}`;
+      }
+      return res.status(response.status).json({ error: errorMsg });
+    }
+
     const data = await response.json();
 
     if (data.error) {
-      return res.status(500).json({ error: data.error.message || data.error });
+      const msg = typeof data.error === 'string'
+        ? data.error
+        : data.error.message || JSON.stringify(data.error);
+      return res.status(500).json({ error: msg });
     }
 
     const text = data.choices?.[0]?.message?.content || '';
+    if (!text) {
+      return res.status(500).json({
+        error: `Модель не вернула ответ. Ответ API: ${JSON.stringify(data).slice(0, 300)}`,
+      });
+    }
+
     return res.status(200).json({ text });
   } catch (err) {
     return res.status(500).json({ error: err.message });
