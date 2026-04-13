@@ -46,6 +46,12 @@ export default function DocumentCard({ doc }) {
         {doc.date && <p style={{ margin: '4px 0 0', color: 'var(--muted)', fontSize: 13 }}>{doc.date}</p>}
       </div>
 
+      {doc.preamble && (
+        <div style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.7, marginBottom: 14, whiteSpace: 'pre-wrap' }}>
+          {doc.preamble}
+        </div>
+      )}
+
       {Object.keys(doc.fields || {}).length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 14 }}>
           {Object.entries(doc.fields).map(([k, v], i, arr) => (
@@ -171,6 +177,7 @@ function buildPlainText(doc) {
   let t = `${doc.title}\n`
   if (doc.date) t += `Дата: ${doc.date}\n`
   t += '\n'
+  if (doc.preamble) t += `${doc.preamble}\n\n`
   for (const [k, v] of Object.entries(doc.fields || {})) t += `${k}: ${v}\n`
   if (doc.sections?.length) {
     t += '\n'

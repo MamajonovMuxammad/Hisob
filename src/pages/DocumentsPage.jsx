@@ -162,163 +162,242 @@ function WaybillForm({ onGenerate, loading, settings }) {
   )
 }
 
-function ActForm({ onGenerate, loading, settings }) {
-  const [form, setForm] = useState({ client: '', inn: '', address: '', bank: '', number: 'АВР-001', date: new Date().toISOString().slice(0, 10), vat: 0 })
+function ActForm({ onDirect, settings }) {
+  const today = new Date().toISOString().slice(0, 10)
+  const [form, setForm] = useState({
+    number: 'АВР-001', date: today,
+    client: '', clientDirector: '', clientInn: '',
+    contractNumber: '', contractDate: today,
+    workAddress: '',
+    conclusion: 'Работы выполнены в соответствии с требованиями Договора. Претензий к качеству и сроку выполнения работ нет.',
+    vat: 0,
+  })
   const [items, setItems] = useState([newWork()])
   const subtotal = items.reduce((s, it) => s + (parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0), 0)
   const vat = subtotal * form.vat; const total = subtotal + vat
   const f = (k, v) => setForm(prev => ({ ...prev, [k]: v }))
-  const handleGenerate = () => {
-    const itemsData = items.map((it, i) => ({ num: i + 1, name: it.name, unit: it.unit, qty: it.qty, price: it.price, total: String((parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0)) }))
-    onGenerate({ docType: 'act', fields: { Исполнитель: settings.company || '___', 'ИНН исполнителя': settings.inn || '___', 'Директор исполнителя': settings.director || '___', Заказчик: form.client, 'ИНН заказчика': form.inn, 'Адрес заказчика': form.address, 'р/с, Банк': form.bank, 'Номер': form.number, 'Дата': form.date }, items: itemsData, subtotal: String(subtotal), vat: String(Math.round(vat)), total: String(Math.round(total)) })
+
+  const fmtDate = (d) => {
+    if (!d) return '___'
+    const dt = new Date(d + 'T00:00:00')
+    return dt.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' })
   }
-  return (
-    <div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginBottom: 16 }}>
-        {[['Номер', 'number', 'АВР-001'], ['Заказчик (организация/ФИО)', 'client'], ['ИНН заказчика', 'inn'], ['Адрес заказчика', 'address'], ['Банк и р/с заказчика', 'bank']].map(([label, key, ph]) => (
-          <div key={key} className="form-group" style={{ marginBottom: 0 }}><label className="label">{label}</label><input className="input" placeholder={ph || label} value={form[key]} onChange={e => f(key, e.target.value)} /></div>
-        ))}
-        <div className="form-group" style={{ marginBottom: 0 }}><label className="label">Дата</label><input className="input" type="date" value={form.date} onChange={e => f('date', e.target.value)} /></div>
-      </div>
-      <p style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, marginBottom: 8, textTransform: 'uppercase' }}>Выполненные работы / услуги</p>
-      <ItemsTable items={items} setItems={setItems} units={UNITS_WORK} mode="work" />
-      <button onClick={() => setItems(its => [...its, newWork()])} className="btn btn-ghost btn-sm" style={{ marginBottom: 16 }}><Plus size={14} /> Добавить строку</button>
-      <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
-        <div className="form-group" style={{ marginBottom: 0 }}><label className="label">НДС</label><select className="input" style={{ width: 'auto' }} value={form.vat} onChange={e => f('vat', parseFloat(e.target.value))}>{VAT_OPTIONS.map(v => <option key={v.label} value={v.rate}>{v.label}</option>)}</select></div>
-        <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {vat > 0 && <div style={{ display: 'flex', gap: 40 }}><span style={{ color: 'var(--muted)', fontSize: 13 }}>НДС:</span><span style={{ color: 'var(--orange)' }}>{fmt(Math.round(vat))} сум</span></div>}
-          <div style={{ display: 'flex', gap: 40 }}><span style={{ color: 'var(--accent)', fontWeight: 700 }}>ИТОГО:</span><span style={{ color: 'var(--accent)', fontWeight: 800, fontSize: 15 }}>{fmt(Math.round(total))} сум</span></div>
-        </div>
-      </div>
-      <button className="btn btn-primary" onClick={handleGenerate} disabled={loading} style={{ width: '100%', padding: 12 }}>{loading ? 'Генерация...' : <><Sparkles size={16} /> Сгенерировать через ИИ</>}</button>
-    </div>
-  )
-}
 
-function ContractForm({ onGenerate, loading, settings }) {
-  const [form, setForm] = useState({
-    number: 'ДУ-001',
-    date: new Date().toISOString().slice(0, 10),
-    client: '', clientInn: '', clientAddress: '', clientBank: '', clientDirector: '',
-    subject: '',
-    description: '',
-    obligations: '',
-    amount: '',
-    paymentTerms: 'Оплата производится в течение 5 банковских дней после подписания акта выполненных работ.',
-    duration: '',
-    startDate: new Date().toISOString().slice(0, 10),
-    endDate: '',
-    penalties: 'При нарушении сроков — пеня 0.1% от суммы договора за каждый день просрочки, но не более 10% от суммы договора.',
-    disputes: 'Споры решаются путём переговоров. При недостижении согласия — в Экономическом суде по месту нахождения ответчика.',
-    additionalTerms: '',
-    jurisdiction: 'Республика Узбекистан',
-  })
-  const f = (k, v) => setForm(prev => ({ ...prev, [k]: v }))
-  const inp = (label, key, ph, opts) => (
-    <div className="form-group" style={{ marginBottom: 0, ...(opts?.style || {}) }}>
-      <label className="label">{label}</label>
-      <input className="input" placeholder={ph || label} value={form[key]} onChange={e => f(key, e.target.value)} />
-    </div>
-  )
-  const area = (label, key, ph, rows = 3) => (
-    <div className="form-group" style={{ marginBottom: 0 }}>
-      <label className="label">{label}</label>
-      <textarea className="input" placeholder={ph || label} value={form[key]} onChange={e => f(key, e.target.value)}
-        rows={rows} style={{ resize: 'vertical', minHeight: rows * 24, fontFamily: 'inherit', lineHeight: 1.6 }} />
-    </div>
-  )
+  const handleCreate = () => {
+    const exec = settings.company || '___'
+    const execDir = settings.director || '___'
+    const cl = form.client || '___'
+    const clDir = form.clientDirector || '___'
 
-  const handleGenerate = () => {
-    onGenerate({
-      docType: 'contract',
-      fields: {
-        'Номер договора': form.number,
-        'Дата': form.date,
-        'Исполнитель': settings.company || '___',
-        'ИНН исполнителя': settings.inn || '___',
-        'Директор исполнителя': settings.director || '___',
-        'Заказчик': form.client,
-        'ИНН заказчика': form.clientInn,
-        'Адрес заказчика': form.clientAddress,
-        'р/с, Банк заказчика': form.clientBank,
-        'Директор заказчика': form.clientDirector,
-        'Предмет договора': form.subject,
-        'Описание работ/услуг': form.description,
-        'Обязанности сторон': form.obligations,
-        'Сумма договора (сум)': form.amount,
-        'Условия оплаты': form.paymentTerms,
-        'Дата начала': form.startDate,
-        'Дата окончания': form.endDate,
-        'Срок выполнения': form.duration,
-        'Штрафные санкции': form.penalties,
-        'Разрешение споров': form.disputes,
-        'Дополнительные условия': form.additionalTerms,
-        'Юрисдикция': form.jurisdiction,
-      },
+    const preamble = `${cl} (далее — Заказчик) в лице ${clDir}, действующего на основании Устава, с одной стороны и ${exec} (далее — Исполнитель) в лице ${execDir}, действующего на основании Устава, с другой стороны, совместно именуемые "Стороны", составили настоящий акт в соответствии с Договором ${form.contractNumber || '___'} от ${fmtDate(form.contractDate)} (далее — Договор).`
+
+    const itemsData = items.filter(it => it.name.trim()).map((it, i) => ({
+      num: i + 1, name: it.name, unit: it.unit, qty: it.qty, price: String(parseFloat(it.price) || 0),
+      total: String((parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0)),
+    }))
+
+    const sections = []
+    if (form.workAddress) {
+      sections.push({ title: '', content: `Работы выполнены по адресу: ${form.workAddress}.` })
+    }
+    if (form.conclusion) {
+      sections.push({ title: '', content: form.conclusion })
+    }
+    sections.push({ title: '', content: `Акт составлен в двух экземплярах равной юридической силы, по одному каждой Стороне.` })
+
+    onDirect({
+      type: 'act',
+      title: `Акт сдачи-приёмки выполненных работ от ${fmtDate(form.date)} № ${form.number}`,
+      date: fmtDate(form.date),
+      fields: {},
+      preamble,
+      sections,
+      items: itemsData,
+      subtotal: String(Math.round(subtotal)),
+      vat: String(Math.round(vat)),
+      total: String(Math.round(total)),
+      footer: '',
     })
   }
 
   const sectionTitle = (text) => (
-    <p style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 700, marginBottom: 4, marginTop: 16, textTransform: 'uppercase', letterSpacing: 0.5, display: 'flex', alignItems: 'center', gap: 6, borderBottom: '1px solid var(--border)', paddingBottom: 8 }}>{text}</p>
+    <p style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 700, marginBottom: 4, marginTop: 16, textTransform: 'uppercase', letterSpacing: 0.5, borderBottom: '1px solid var(--border)', paddingBottom: 8 }}>{text}</p>
   )
 
   return (
     <div>
-      {sectionTitle('Основные реквизиты')}
+      {sectionTitle('Реквизиты акта')}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginBottom: 12 }}>
-        {inp('Номер договора', 'number', 'ДУ-001')}
-        <div className="form-group" style={{ marginBottom: 0 }}>
-          <label className="label">Дата заключения</label>
-          <input className="input" type="date" value={form.date} onChange={e => f('date', e.target.value)} />
+        <div className="form-group" style={{ marginBottom: 0 }}><label className="label">Номер акта</label><input className="input" placeholder="АВР-001" value={form.number} onChange={e => f('number', e.target.value)} /></div>
+        <div className="form-group" style={{ marginBottom: 0 }}><label className="label">Дата акта</label><input className="input" type="date" value={form.date} onChange={e => f('date', e.target.value)} /></div>
+        <div className="form-group" style={{ marginBottom: 0 }}><label className="label">Номер договора</label><input className="input" placeholder="ДУ-001" value={form.contractNumber} onChange={e => f('contractNumber', e.target.value)} /></div>
+        <div className="form-group" style={{ marginBottom: 0 }}><label className="label">Дата договора</label><input className="input" type="date" value={form.contractDate} onChange={e => f('contractDate', e.target.value)} /></div>
+      </div>
+
+      {sectionTitle('Заказчик')}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginBottom: 12 }}>
+        <div className="form-group" style={{ marginBottom: 0 }}><label className="label">Организация заказчика</label><input className="input" placeholder='ООО "Пример"' value={form.client} onChange={e => f('client', e.target.value)} /></div>
+        <div className="form-group" style={{ marginBottom: 0 }}><label className="label">Директор заказчика</label><input className="input" placeholder="Иванов И.И." value={form.clientDirector} onChange={e => f('clientDirector', e.target.value)} /></div>
+      </div>
+
+      {sectionTitle('Место выполнения работ')}
+      <div className="form-group" style={{ marginBottom: 12 }}>
+        <input className="input" placeholder="г. Ташкент, ул. ..." value={form.workAddress} onChange={e => f('workAddress', e.target.value)} />
+      </div>
+
+      {sectionTitle('Выполненные работы / услуги')}
+      <ItemsTable items={items} setItems={setItems} units={UNITS_WORK} mode="work" />
+      <button onClick={() => setItems(its => [...its, newWork()])} className="btn btn-ghost btn-sm" style={{ marginBottom: 16 }}><Plus size={14} /> Добавить строку</button>
+
+      <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 16, flexWrap: 'wrap' }}>
+        <div className="form-group" style={{ marginBottom: 0 }}><label className="label">НДС</label><select className="input" style={{ width: 'auto' }} value={form.vat} onChange={e => f('vat', parseFloat(e.target.value))}>{VAT_OPTIONS.map(v => <option key={v.label} value={v.rate}>{v.label}</option>)}</select></div>
+        <div style={{ marginLeft: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ display: 'flex', gap: 40 }}><span style={{ color: 'var(--muted)', fontSize: 13 }}>Итого:</span><span style={{ fontWeight: 600 }}>{fmt(subtotal)} сум</span></div>
+          {vat > 0 && <div style={{ display: 'flex', gap: 40 }}><span style={{ color: 'var(--muted)', fontSize: 13 }}>НДС 12%:</span><span style={{ color: 'var(--orange)', fontWeight: 600 }}>{fmt(Math.round(vat))} сум</span></div>}
+          <div style={{ display: 'flex', gap: 40 }}><span style={{ color: 'var(--accent)', fontWeight: 700 }}>Всего:</span><span style={{ color: 'var(--accent)', fontWeight: 800, fontSize: 15 }}>{fmt(Math.round(total))} сум</span></div>
         </div>
-        {inp('Юрисдикция', 'jurisdiction', 'Республика Узбекистан')}
+      </div>
+
+      {sectionTitle('Заключение')}
+      <div className="form-group" style={{ marginBottom: 16 }}>
+        <textarea className="input" value={form.conclusion} onChange={e => f('conclusion', e.target.value)} rows={3}
+          style={{ resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.6 }} />
+      </div>
+
+      <button className="btn btn-primary" onClick={handleCreate} style={{ width: '100%', padding: 12 }}>
+        <FileText size={16} /> Создать акт по шаблону
+      </button>
+    </div>
+  )
+}
+
+function ContractForm({ onDirect, settings }) {
+  const today = new Date().toISOString().slice(0, 10)
+  const [form, setForm] = useState({
+    number: 'ДУ-001', date: today, city: 'г. Ташкент',
+    client: '', clientInn: '', clientAddress: '', clientBank: '', clientDirector: '',
+    subject: '',
+    amount: '',
+    startDate: today, endDate: '',
+  })
+  const f = (k, v) => setForm(prev => ({ ...prev, [k]: v }))
+  const inp = (label, key, ph) => (
+    <div className="form-group" style={{ marginBottom: 0 }}>
+      <label className="label">{label}</label>
+      <input className="input" placeholder={ph || label} value={form[key]} onChange={e => f(key, e.target.value)} />
+    </div>
+  )
+
+  const exec = settings.company || '(название исполнителя)'
+  const execDir = settings.director || '(ФИО директора)'
+
+  const defaultSections = [
+    { title: '1. Предмет Договора', content: `1.1. В соответствии с настоящим Договором Исполнитель обязуется по заданию Заказчика оказать следующие услуги: ${form.subject || '(указать наименование услуг)'} (далее — Услуги), а Заказчик обязуется оплатить эти Услуги.\n1.2. В рамках оказания Услуг Исполнитель обязуется совершить следующие действия:\n- (указать конкретные действия и результаты)\n1.3. Услуги оказываются в месте нахождения Заказчика, если иное не согласовано Сторонами.` },
+    { title: '2. Срок оказания услуг и срок действия Договора', content: `2.1. Срок начала оказания Услуг — ${form.startDate ? new Date(form.startDate + 'T00:00:00').toLocaleDateString('ru-RU') : '"__" ___ 20__ г.'}.\n2.2. Срок окончания оказания Услуг — ${form.endDate ? new Date(form.endDate + 'T00:00:00').toLocaleDateString('ru-RU') : '"__" ___ 20__ г.'}.\n2.3. Договор вступает в силу со дня заключения и действует до полного исполнения Сторонами своих обязательств.\n2.4. По соглашению Сторон срок оказания Услуг и действия Договора могут быть продлены путём составления дополнительного соглашения.` },
+    { title: '3. Стоимость услуг и порядок расчётов', content: `3.1. Стоимость Услуг по настоящему Договору составляет ${form.amount || '___'} сум (включая все налоги).\n3.2. Оплата производится в течение 5 (пяти) банковских дней после подписания Акта выполненных работ.\n3.3. Оплата осуществляется путём перечисления денежных средств на расчётный счёт Исполнителя.` },
+    { title: '4. Обязанности Сторон', content: `4.1. Исполнитель обязан:\n- оказать Услуги качественно и в срок;\n- информировать Заказчика о ходе оказания Услуг;\n- по завершении работ предоставить Акт выполненных работ.\n4.2. Заказчик обязан:\n- предоставить Исполнителю необходимую информацию и документацию;\n- принять результаты оказанных Услуг;\n- оплатить Услуги в установленный Договором срок.` },
+    { title: '5. Ответственность Сторон', content: `5.1. За нарушение сроков оказания Услуг Исполнитель уплачивает Заказчику пеню в размере 0,1% от стоимости Услуг за каждый день просрочки, но не более 10% от суммы Договора.\n5.2. За нарушение сроков оплаты Заказчик уплачивает Исполнителю пеню в размере 0,1% от суммы задолженности за каждый день просрочки.\n5.3. Стороны освобождаются от ответственности за частичное или полное неисполнение обязательств вследствие обстоятельств непреодолимой силы (форс-мажор).` },
+    { title: '6. Порядок разрешения споров', content: `6.1. Все споры и разногласия, возникающие из настоящего Договора, решаются путём переговоров.\n6.2. При недостижении согласия споры разрешаются в Экономическом суде по месту нахождения ответчика в порядке, установленном законодательством Республики Узбекистан.` },
+    { title: '7. Заключительные положения', content: `7.1. Настоящий Договор составлен в двух экземплярах, имеющих одинаковую юридическую силу, по одному экземпляру для каждой из Сторон.\n7.2. Все изменения и дополнения к настоящему Договору действительны при условии их оформления в письменной форме и подписания обеими Сторонами.\n7.3. Во всём, что не предусмотрено настоящим Договором, Стороны руководствуются действующим законодательством Республики Узбекистан.` },
+  ]
+
+  const [sections, setSections] = useState(defaultSections)
+
+  const updateSection = (i, field, val) => {
+    setSections(prev => prev.map((s, idx) => idx === i ? { ...s, [field]: val } : s))
+  }
+
+  const addSection = () => {
+    setSections(prev => [...prev, { title: `${prev.length + 1}. Новый раздел`, content: '' }])
+  }
+
+  const removeSection = (i) => {
+    if (sections.length <= 1) return
+    setSections(prev => prev.filter((_, idx) => idx !== i))
+  }
+
+  const fmtDate = (d) => {
+    if (!d) return '"__" ___ 20__ г.'
+    const dt = new Date(d + 'T00:00:00')
+    return dt.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  }
+
+  const handleCreate = () => {
+    const cl = form.client || '___'
+    const clDir = form.clientDirector || '___'
+
+    const preamble = `${form.city}, ${fmtDate(form.date)}\n\n${cl} (далее именуемое "Заказчик") в лице ${clDir}, действующего на основании Устава, с одной стороны, и ${exec} (далее именуемое "Исполнитель") в лице ${execDir}, действующего на основании Устава, с другой стороны, совместно именуемые "Стороны", заключили настоящий договор о нижеследующем:`
+
+    onDirect({
+      type: 'contract',
+      title: `ДОГОВОР ВОЗМЕЗДНОГО ОКАЗАНИЯ УСЛУГ № ${form.number}`,
+      date: fmtDate(form.date),
+      fields: {},
+      preamble,
+      sections: sections.filter(s => s.content.trim()),
+      footer: `Договор составлен в двух экземплярах, по одному для каждой Стороны.`,
+    })
+  }
+
+  const sectionTitle = (text) => (
+    <p style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 700, marginBottom: 4, marginTop: 16, textTransform: 'uppercase', letterSpacing: 0.5, borderBottom: '1px solid var(--border)', paddingBottom: 8 }}>{text}</p>
+  )
+
+  return (
+    <div>
+      {sectionTitle('Реквизиты договора')}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 12, marginBottom: 12 }}>
+        {inp('Номер', 'number', 'ДУ-001')}
+        <div className="form-group" style={{ marginBottom: 0 }}><label className="label">Дата</label><input className="input" type="date" value={form.date} onChange={e => f('date', e.target.value)} /></div>
+        {inp('Город', 'city', 'г. Ташкент')}
+        {inp('Предмет (кратко)', 'subject', 'Разработка ПО')}
+        {inp('Сумма (сум)', 'amount', '10 000 000')}
       </div>
 
       {sectionTitle('Данные заказчика')}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginBottom: 12 }}>
-        {inp('Заказчик (организация)', 'client', 'ООО "Пример"')}
-        {inp('ИНН заказчика', 'clientInn', '123456789')}
-        {inp('Директор заказчика', 'clientDirector', 'Иванов И.И.')}
-        {inp('Адрес заказчика', 'clientAddress', 'г. Ташкент, ул. ...')}
-        {inp('Банк и р/с заказчика', 'clientBank', 'р/с ..., Банк ..., МФО ...')}
+        {inp('Организация', 'client', 'ООО "Пример"')}
+        {inp('Директор', 'clientDirector', 'Иванов И.И.')}
+        {inp('ИНН', 'clientInn', '123456789')}
+        {inp('Адрес', 'clientAddress', 'г. Ташкент, ул. ...')}
+        {inp('Банк, р/с, МФО', 'clientBank', 'р/с ..., Банк ...')}
       </div>
-
-      {sectionTitle('Предмет и описание договора')}
-      {inp('Предмет договора (кратко)', 'subject', 'Оказание услуг по разработке ПО')}
-      <div style={{ height: 12 }} />
-      {area('Подробное описание работ/услуг', 'description', 'Опишите подробно: что именно должен сделать исполнитель, какие результаты ожидаются, этапы работ, критерии приёмки...', 5)}
-      <div style={{ height: 12 }} />
-      {area('Обязанности сторон', 'obligations', 'Исполнитель обязан: ...\nЗаказчик обязан: предоставить необходимую документацию, обеспечить доступ...', 4)}
-
-      {sectionTitle('Финансовые условия')}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginBottom: 12 }}>
-        {inp('Сумма договора (сум)', 'amount', '10 000 000')}
-      </div>
-      {area('Условия оплаты', 'paymentTerms', 'Предоплата 50%, остаток после подписания акта...', 3)}
 
       {sectionTitle('Сроки')}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginBottom: 12 }}>
-        <div className="form-group" style={{ marginBottom: 0 }}>
-          <label className="label">Дата начала</label>
-          <input className="input" type="date" value={form.startDate} onChange={e => f('startDate', e.target.value)} />
-        </div>
-        <div className="form-group" style={{ marginBottom: 0 }}>
-          <label className="label">Дата окончания</label>
-          <input className="input" type="date" value={form.endDate} onChange={e => f('endDate', e.target.value)} />
-        </div>
-        {inp('Срок выполнения', 'duration', '30 календарных дней')}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 12, marginBottom: 12 }}>
+        <div className="form-group" style={{ marginBottom: 0 }}><label className="label">Начало</label><input className="input" type="date" value={form.startDate} onChange={e => f('startDate', e.target.value)} /></div>
+        <div className="form-group" style={{ marginBottom: 0 }}><label className="label">Окончание</label><input className="input" type="date" value={form.endDate} onChange={e => f('endDate', e.target.value)} /></div>
       </div>
 
-      {sectionTitle('Ответственность и споры')}
-      {area('Штрафные санкции', 'penalties', 'Пеня за просрочку, условия расторжения...', 3)}
-      <div style={{ height: 12 }} />
-      {area('Порядок разрешения споров', 'disputes', 'Переговоры, медиация, суд...', 2)}
-      <div style={{ height: 12 }} />
-      {area('Дополнительные условия', 'additionalTerms', 'Конфиденциальность, форс-мажор, прочее...', 3)}
+      {sectionTitle('Разделы договора (редактируемый шаблон)')}
+      <div className="alert alert-info" style={{ marginBottom: 16, fontSize: 12 }}>
+        Ниже — готовый шаблон договора. Вы можете редактировать текст каждого раздела, добавлять новые или удалять ненужные.
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {sections.map((sec, i) => (
+          <div key={i} style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)', padding: 16 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 8 }}>
+              <input className="input" value={sec.title} onChange={e => updateSection(i, 'title', e.target.value)}
+                style={{ fontWeight: 700, fontSize: 13, flex: 1 }} />
+              {sections.length > 1 && (
+                <button onClick={() => removeSection(i)} className="btn-icon" style={{ color: 'var(--red)', flexShrink: 0 }}>
+                  <Trash2 size={14} />
+                </button>
+              )}
+            </div>
+            <textarea className="input" value={sec.content} onChange={e => updateSection(i, 'content', e.target.value)}
+              rows={Math.max(4, sec.content.split('\n').length + 1)}
+              style={{ resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.7, fontSize: 13 }} />
+          </div>
+        ))}
+      </div>
+      <button onClick={addSection} className="btn btn-ghost btn-sm" style={{ marginTop: 12 }}>
+        <Plus size={14} /> Добавить раздел
+      </button>
 
       <div style={{ marginTop: 20 }}>
-        <button className="btn btn-primary" onClick={handleGenerate} disabled={loading} style={{ width: '100%', padding: 12 }}>
-          {loading ? 'Генерация...' : <><Sparkles size={16} /> Сгенерировать договор через ИИ</>}
+        <button className="btn btn-primary" onClick={handleCreate} style={{ width: '100%', padding: 12 }}>
+          <FileSignature size={16} /> Создать договор по шаблону
         </button>
       </div>
     </div>
@@ -406,20 +485,34 @@ function CreateDocumentView({ docType, onClose, onCreated }) {
     finally { setLoading(false) }
   }
 
+  const handleDirect = async (docObj) => {
+    setError(''); setPreview(null)
+    try {
+      setPreview(docObj)
+      const amount = parseFloat(docObj.total || docObj.subtotal || 0)
+      const name = docObj.title || docType.label
+      const content = `[DOCUMENT]${JSON.stringify(docObj)}[/DOCUMENT]`
+      await supabase.from('documents').insert({ type: docType.label, name, amount, content, date: new Date().toISOString().slice(0, 10) })
+      toast('Документ создан и сохранён')
+      onCreated?.()
+    } catch (e) { setError(e.message); toast('Ошибка сохранения', 'error') }
+  }
+
   const DocIcon = docType.icon
+  const isTemplate = docType.itemMode === 'contract' || docType.itemMode === 'act'
 
   return (
     <div className="fade-up" style={{ padding: '24px 28px', maxWidth: 1000, margin: '0 auto' }}>
       <button className="btn btn-ghost btn-sm" onClick={onClose} style={{ marginBottom: 20 }}><ArrowLeft size={14} /> Назад к списку</button>
       <div className="page-header">
         <h1 className="page-title"><DocIcon /> Создание: {docType.label}</h1>
-        <p className="page-subtitle">Заполните данные, и ИИ сгенерирует готовый документ</p>
+        <p className="page-subtitle">{isTemplate ? 'Заполните данные и отредактируйте шаблон' : 'Заполните данные, ИИ сгенерирует документ'}</p>
       </div>
       <div className="card" style={{ padding: 24, marginBottom: 24 }}>
         {docType.itemMode === 'invoice' && <InvoiceForm onGenerate={handleGenerate} loading={loading} settings={settings} />}
         {docType.itemMode === 'waybill' && <WaybillForm onGenerate={handleGenerate} loading={loading} settings={settings} />}
-        {docType.itemMode === 'act' && <ActForm onGenerate={handleGenerate} loading={loading} settings={settings} />}
-        {docType.itemMode === 'contract' && <ContractForm onGenerate={handleGenerate} loading={loading} settings={settings} />}
+        {docType.itemMode === 'act' && <ActForm onDirect={handleDirect} settings={settings} />}
+        {docType.itemMode === 'contract' && <ContractForm onDirect={handleDirect} settings={settings} />}
         {docType.itemMode === 'payslip' && <PayslipForm onGenerate={handleGenerate} loading={loading} />}
       </div>
       {error && <div className="alert alert-warning" style={{ marginBottom: 24 }}>{error}</div>}

@@ -152,6 +152,14 @@ const PDF_STYLES = `
     font-size: 10px;
     color: #aaa;
   }
+  .preamble-text {
+    font-size: 12px;
+    line-height: 1.7;
+    color: #333;
+    margin-bottom: 24px;
+    white-space: pre-wrap;
+    text-align: justify;
+  }
   .section-block {
     margin-bottom: 18px;
     page-break-inside: avoid;
@@ -184,6 +192,11 @@ function buildDocumentHtml(doc) {
   html += `<div class="doc-title">${escHtml(doc.title || 'Документ')}</div>`
   if (doc.date) html += `<div class="doc-date">${escHtml(doc.date)}</div>`
   html += `</div>`
+
+  // Preamble
+  if (doc.preamble) {
+    html += `<div class="preamble-text">${escHtml(doc.preamble)}</div>`
+  }
 
   // Fields
   if (doc.fields && Object.keys(doc.fields).length > 0) {
@@ -267,9 +280,11 @@ function buildDocumentHtml(doc) {
   }
 
   // Signatures
+  const isContract = doc.type === 'contract'
+  const isAct = doc.type === 'act'
   html += `<div class="signatures">`
-  html += `<div class="sig-block"><div class="sig-line"></div><div class="sig-label">Подпись / Печать (поставщик)</div></div>`
-  html += `<div class="sig-block"><div class="sig-line"></div><div class="sig-label">Подпись / Печать (получатель)</div></div>`
+  html += `<div class="sig-block"><div class="sig-line"></div><div class="sig-label">${isContract || isAct ? 'Заказчик' : 'Подпись / Печать (поставщик)'}</div></div>`
+  html += `<div class="sig-block"><div class="sig-line"></div><div class="sig-label">${isContract || isAct ? 'Исполнитель' : 'Подпись / Печать (получатель)'}</div></div>`
   html += `</div>`
 
   html += `<div class="stamp-note">Документ сформирован в Hisob.AI</div>`

@@ -4,10 +4,9 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useToast } from '../components/Toast'
 import DocumentCard from '../components/DocumentCard'
-import { downloadHtmlAsPdf } from '../lib/generatePdf'
 import {
   Users, Plus, Trash2, FileText, ClipboardList, UserCircle,
-  Briefcase, CreditCard, Calendar, Printer, Download, Copy,
+  Briefcase, CreditCard, Calendar, Copy,
   Sparkles, UserPlus,
 } from 'lucide-react'
 
@@ -125,49 +124,55 @@ function AddModal({ onClose, onAdded }) {
 }
 
 function PayslipModal({ emp, onClose }) {
-  const [text, setText] = useState('')
+  const [rawText, setRawText] = useState('')
+  const [parsedDoc, setParsedDoc] = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const month = new Date().toLocaleString('ru-RU', { month: 'long', year: 'numeric' })
-    const prompt = `Составь расчётный лист за ${month} для:\nФИО: ${emp.name}\nДолжность: ${emp.position}\nОклад: ${Number(emp.salary).toLocaleString('ru-RU')} сум\nРассчитай НДФЛ 12%, ИНПС 4%, соцналог 12%, сумму на руки. Оформи как официальный расчётный лист.`
+    const prompt = `Составь расчётный лист за ${month} для:\nФИО: ${emp.name}\nДолжность: ${emp.position}\nОклад: ${Number(emp.salary).toLocaleString('ru-RU')} сум\nРассчитай НДФЛ 12%, ИНПС 4%, соцналог 12%, сумму на руки.\nВерни строго в формате [DOCUMENT]...[/DOCUMENT] с валидным JSON. Используй type: "payslip", title, date, fields (ФИО, Должность, Оклад, НДФЛ, ИНПС, Соцналог, Общий удерж, Сумма на руки).`
     fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', text: prompt }] }) })
       .then(r => r.json())
-      .then(d => setText(d.text || d.error || 'Ошибка'))
-      .catch(e => setText('Ошибка: ' + e.message))
+      .then(d => {
+        const text = d.text || d.error || 'Ошибка'
+        setRawText(text)
+        const m = text.match(/\[DOCUMENT\]([\s\S]*?)\[\/DOCUMENT\]/)
+        if (m) {
+          try { setParsedDoc(JSON.parse(m[1].trim())) } catch {}
+        }
+      })
+      .catch(e => setRawText('Ошибка: ' + e.message))
       .finally(() => setLoading(false))
   }, [emp])
 
+  const plainText = rawText
+    .replace(/\[DOCUMENT\][\s\S]*?\[\/DOCUMENT\]/g, '')
+    .replace(/\[ACTIONS\][\s\S]*?\[\/ACTIONS\]/g, '')
+    .trim()
+
   return (
     <div className="modal-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="modal fade-up" style={{ maxWidth: 620 }}>
+      <div className="modal fade-up" style={{ maxWidth: 660 }}>
         <div className="modal-header">
           <span className="modal-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><FileText size={18} /> Расчётный лист — {emp.name}</span>
           <button className="modal-close" onClick={onClose}>×</button>
         </div>
         {loading ? (
           <div style={{ textAlign: 'center', padding: '40px 0' }} className="typing"><span /><span /><span /></div>
+        ) : parsedDoc ? (
+          <div style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+            <DocumentCard doc={parsedDoc} />
+          </div>
         ) : (
           <>
-            <div id={`pdf-payslip-${emp.id}`} className="markdown-body" style={{
+            <div className="markdown-body" style={{
               background: 'var(--bg-dark)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
               padding: 20, fontSize: 13, lineHeight: 1.6, maxHeight: 400, overflowY: 'auto',
             }}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{text}</ReactMarkdown>
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{plainText || rawText}</ReactMarkdown>
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-              <button className="btn btn-ghost btn-sm" onClick={() => navigator.clipboard.writeText(text)}><Copy size={13} /> Скопировать</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => {
-                const el = document.getElementById(`pdf-payslip-${emp.id}`)
-                const w = window.open('', '', 'left=0,top=0,width=800,height=900')
-                w.document.write(`<html><head><title>Расчётный лист - ${emp.name}</title><style>body{font-family:sans-serif;padding:40px;color:#000;line-height:1.6} table{width:100%;border-collapse:collapse;margin:20px 0} th,td{border:1px solid #333;padding:10px;text-align:left} h1,h2,h3{margin-bottom:10px}</style></head><body>${el.innerHTML}</body></html>`)
-                w.document.close(); w.focus()
-                w.setTimeout(() => { w.print(); w.close() }, 250)
-              }}><Printer size={13} /> Печать</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => {
-                const el = document.getElementById(`pdf-payslip-${emp.id}`)
-                if (el) downloadHtmlAsPdf(el, `расчётный_лист_${emp.name}.pdf`)
-              }}><Download size={13} /> PDF</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => navigator.clipboard.writeText(rawText)}><Copy size={13} /> Скопировать</button>
             </div>
           </>
         )}
