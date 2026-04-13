@@ -4,27 +4,31 @@ import remarkGfm from 'remark-gfm'
 import { supabase } from '../lib/supabase'
 import DocumentCard from '../components/DocumentCard'
 import { useToast } from '../components/Toast'
+import {
+  Bot, User, Plus, Trash2, PanelLeftClose, PanelLeftOpen,
+  Paperclip, Send, FileText, Image, Download, MessageSquare,
+  FileUp, Sparkles,
+} from 'lucide-react'
 
 const DEFAULT_MSG = {
   role: 'ai',
-  text: 'Ассалому алейкум! 👋 Я ваш ИИ-бухгалтер для Узбекистана.\nПомогу с налогами, документами и учётом.\n\n💡 **Новое:** Вы можете прикрепить скриншот или документ — я его проанализирую!',
+  text: 'Ассалому алейкум! Я ваш ИИ-бухгалтер для Узбекистана.\nПомогу с налогами, документами и учётом.\n\n**Новое:** Вы можете прикрепить скриншот или документ — я его проанализирую!',
 }
 
 const HINTS = [
-  '📄 Выставить счёт',
-  '✅ Составить акт',
-  '🧮 Рассчитать налог',
-  '💼 Рассчитать зарплату',
-  '📝 Составить договор',
+  { icon: FileText, text: 'Выставить счёт' },
+  { icon: Sparkles, text: 'Составить акт' },
+  { icon: MessageSquare, text: 'Рассчитать налог' },
+  { icon: FileUp, text: 'Рассчитать зарплату' },
+  { icon: FileText, text: 'Составить договор' },
 ]
 
 const ALLOWED_MIME = [
   'image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp',
   'application/pdf', 'text/plain',
 ]
-const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
+const MAX_FILE_SIZE = 10 * 1024 * 1024
 
-// ─── File → base64 ───
 function fileToBase64(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -34,11 +38,8 @@ function fileToBase64(file) {
   })
 }
 
-// ─── Parse AI response ───
 function parseAIResponse(text) {
   const result = { type: 'text', data: text, actions: [], plainText: text }
-
-  // Parse document
   const docMatch = text.match(/\[DOCUMENT\]([\s\S]*?)\[\/DOCUMENT\]/)
   if (docMatch) {
     try {
@@ -46,23 +47,17 @@ function parseAIResponse(text) {
       result.data = JSON.parse(docMatch[1].trim())
     } catch {}
   }
-
-  // Parse action buttons
   const actMatch = text.match(/\[ACTIONS\]([\s\S]*?)\[\/ACTIONS\]/)
   if (actMatch) {
     try { result.actions = JSON.parse(actMatch[1].trim()) } catch {}
   }
-
-  // Clean text
   result.plainText = text
     .replace(/\[DOCUMENT\][\s\S]*?\[\/DOCUMENT\]/g, '')
     .replace(/\[ACTIONS\][\s\S]*?\[\/ACTIONS\]/g, '')
     .trim()
-
   return result
 }
 
-// ─── File Preview chip ───
 function FileChip({ file, onRemove, compact }) {
   const isImage = file.type.startsWith('image/')
   const [thumb, setThumb] = useState(null)
@@ -76,17 +71,16 @@ function FileChip({ file, onRemove, compact }) {
   }, [file, isImage])
 
   if (compact) {
-    // In message bubble
     return isImage && thumb ? (
       <img src={thumb} alt={file.name}
-        style={{ maxWidth: 240, maxHeight: 160, borderRadius: 8, objectFit: 'cover', display: 'block' }} />
+        style={{ maxWidth: 240, maxHeight: 160, borderRadius: 'var(--radius-md)', objectFit: 'cover', display: 'block' }} />
     ) : (
       <div style={{
         display: 'flex', alignItems: 'center', gap: 8,
-        background: 'rgba(255,255,255,0.08)', borderRadius: 8, padding: '6px 10px',
+        background: 'rgba(255,255,255,0.06)', borderRadius: 'var(--radius-sm)', padding: '6px 10px',
         fontSize: 13,
       }}>
-        {file.type === 'application/pdf' ? '📄' : '📝'} {file.name}
+        {file.type === 'application/pdf' ? <FileText size={14} /> : <FileText size={14} />} {file.name}
       </div>
     )
   }
@@ -94,15 +88,15 @@ function FileChip({ file, onRemove, compact }) {
   return (
     <div style={{
       position: 'relative', display: 'inline-flex', alignItems: 'center', gap: 6,
-      background: '#1a2133', border: '1px solid #2D3748', borderRadius: 10,
+      background: 'var(--bg-input)', border: '1px solid var(--border)', borderRadius: 'var(--radius-md)',
       padding: isImage ? 4 : '6px 10px', overflow: 'hidden',
     }}>
       {isImage && thumb ? (
         <img src={thumb} alt={file.name} style={{ width: 60, height: 60, objectFit: 'cover', borderRadius: 7 }} />
       ) : (
         <>
-          <span style={{ fontSize: 22 }}>{file.type === 'application/pdf' ? '📄' : '📝'}</span>
-          <span style={{ fontSize: 12, color: '#E2E8F0', maxWidth: 100, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <FileText size={18} style={{ color: 'var(--accent)' }} />
+          <span style={{ fontSize: 12, color: 'var(--text)', maxWidth: 100, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {file.name}
           </span>
         </>
@@ -111,7 +105,7 @@ function FileChip({ file, onRemove, compact }) {
         <button onClick={onRemove} style={{
           position: 'absolute', top: -4, right: -4,
           width: 20, height: 20, borderRadius: '50%',
-          background: '#fc8181', border: 'none', cursor: 'pointer',
+          background: 'var(--red)', border: 'none', cursor: 'pointer',
           color: '#fff', fontSize: 11, lineHeight: 1,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           fontWeight: 700,
@@ -121,7 +115,6 @@ function FileChip({ file, onRemove, compact }) {
   )
 }
 
-// ─── Single Message bubble ───
 function Message({ msg, onAction }) {
   const isAi = msg.role === 'ai'
   const parsed = isAi ? parseAIResponse(msg.text) : { type: 'text', plainText: msg.text, actions: [] }
@@ -133,32 +126,27 @@ function Message({ msg, onAction }) {
       flexDirection: isAi ? 'row' : 'row-reverse',
       maxWidth: '100%',
     }}>
-      {/* Avatar */}
       <div style={{
-        width: 34, height: 34, borderRadius: '50%', flexShrink: 0,
-        background: isAi
-          ? 'linear-gradient(135deg,#1e3a8a,#4F8EF7)'
-          : 'linear-gradient(135deg,#553c9a,#805ad5)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 15,
+        width: 34, height: 34, borderRadius: 'var(--radius-md)', flexShrink: 0,
+        background: isAi ? 'var(--gradient-primary)' : 'linear-gradient(135deg, var(--purple-dim), var(--purple))',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}>
-        {isAi ? '🤖' : '👤'}
+        {isAi ? <Bot size={18} color="#fff" /> : <User size={16} color="#fff" />}
       </div>
 
       <div style={{ maxWidth: '78%', display: 'flex', flexDirection: 'column', gap: 6 }}>
-        {/* File previews in message */}
         {msg.files?.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {msg.files.map((f, i) => <FileChip key={i} file={f} compact />)}
           </div>
         )}
 
-        {/* Bubble */}
         {(parsed.plainText || parsed.type === 'document') && (
           <div ref={ref} style={{
-            background: isAi ? '#171923' : 'linear-gradient(135deg,#1e3a8a,#2563eb)',
-            border: `1px solid ${isAi ? '#2D3748' : 'transparent'}`,
-            borderRadius: isAi ? '4px 14px 14px 14px' : '14px 4px 14px 14px',
-            padding: '12px 16px',
+            background: isAi ? 'var(--bg-card)' : 'var(--gradient-primary)',
+            border: `1px solid ${isAi ? 'var(--border)' : 'transparent'}`,
+            borderRadius: isAi ? '4px 16px 16px 16px' : '16px 4px 16px 16px',
+            padding: '14px 18px',
           }}>
             {parsed.type === 'document' && <DocumentCard doc={parsed.data} />}
 
@@ -168,7 +156,6 @@ function Message({ msg, onAction }) {
               </div>
             )}
 
-            {/* Download PDF (AI messages only) */}
             {isAi && parsed.plainText && (
               <div style={{ marginTop: 8 }}>
                 <button onClick={() => {
@@ -182,30 +169,20 @@ function Message({ msg, onAction }) {
                     margin: 10, filename: 'hisob_ai.pdf',
                     html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4' }
                   }).from(clone).save()
-                }} style={{
-                  background: 'none', border: '1px solid #2D3748', borderRadius: 6,
-                  color: '#A0AEC0', cursor: 'pointer', fontSize: 11, padding: '3px 8px',
-                  fontFamily: 'inherit',
-                }}>⬇️ PDF</button>
+                }} className="btn-icon" style={{ fontSize: 11, padding: '3px 8px', gap: 4 }}>
+                  <Download size={12} /> PDF
+                </button>
               </div>
             )}
           </div>
         )}
 
-        {/* Action buttons */}
         {parsed.actions?.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 2 }}>
             {parsed.actions.map((action, i) => (
-              <button key={i} onClick={() => onAction(action)} style={{
-                background: '#172040', border: '1px solid #2563eb55',
-                borderRadius: 20, padding: '6px 14px', color: '#90cdf4',
-                fontSize: 12, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-                transition: 'all .2s',
-              }}
-                onMouseEnter={e => { e.currentTarget.style.background = '#1e3a8a'; e.currentTarget.style.borderColor = '#4F8EF7' }}
-                onMouseLeave={e => { e.currentTarget.style.background = '#172040'; e.currentTarget.style.borderColor = '#2563eb55' }}
-              >
-                ▶ {action}
+              <button key={i} onClick={() => onAction(action)} className="btn btn-ghost btn-sm"
+                style={{ borderRadius: 20, padding: '6px 14px' }}>
+                {action}
               </button>
             ))}
           </div>
@@ -215,7 +192,6 @@ function Message({ msg, onAction }) {
   )
 }
 
-// ─── Main ChatPage ───
 export default function ChatPage({ initMsg, clearInitMsg }) {
   const toast = useToast()
   const [msgs, setMsgs] = useState([DEFAULT_MSG])
@@ -223,7 +199,6 @@ export default function ChatPage({ initMsg, clearInitMsg }) {
   const [loading, setLoading] = useState(false)
   const [attachedFiles, setAttachedFiles] = useState([])
   const [isDragging, setIsDragging] = useState(false)
-
   const [chats, setChats] = useState([])
   const [activeChatId, setActiveChatId] = useState(null)
   const [sidebarOpen, setSidebarOpen] = useState(true)
@@ -262,65 +237,41 @@ export default function ChatPage({ initMsg, clearInitMsg }) {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [msgs, loading])
 
-  // ─── File handling ───
   const validateAndAddFiles = useCallback((newFiles) => {
     const fileArr = Array.from(newFiles)
     const errors = []
     const valid = []
-
     for (const f of fileArr) {
-      if (f.size > MAX_FILE_SIZE) {
-        errors.push(`"${f.name}" слишком большой. Максимум 10MB`)
-        continue
-      }
-      if (!ALLOWED_MIME.includes(f.type)) {
-        errors.push(`"${f.name}" — неподдерживаемый формат. Используйте: jpg, png, gif, webp, pdf, txt`)
-        continue
-      }
+      if (f.size > MAX_FILE_SIZE) { errors.push(`"${f.name}" слишком большой. Максимум 10MB`); continue }
+      if (!ALLOWED_MIME.includes(f.type)) { errors.push(`"${f.name}" — неподдерживаемый формат`); continue }
       valid.push(f)
     }
-
     errors.forEach(e => toast(e, 'error'))
-
     setAttachedFiles(prev => {
       const merged = [...prev, ...valid]
-      if (merged.length > 3) {
-        toast('Максимум 3 файла за раз', 'error')
-        return merged.slice(0, 3)
-      }
+      if (merged.length > 3) { toast('Максимум 3 файла за раз', 'error'); return merged.slice(0, 3) }
       return merged
     })
   }, [toast])
 
   const removeFile = (i) => setAttachedFiles(prev => prev.filter((_, idx) => idx !== i))
 
-  // ─── Drag & Drop ───
   const onDragOver = (e) => { e.preventDefault(); setIsDragging(true) }
   const onDragLeave = () => setIsDragging(false)
-  const onDrop = (e) => {
-    e.preventDefault(); setIsDragging(false)
-    validateAndAddFiles(e.dataTransfer.files)
-  }
+  const onDrop = (e) => { e.preventDefault(); setIsDragging(false); validateAndAddFiles(e.dataTransfer.files) }
 
-  // ─── Send message ───
   const send = async (text) => {
     const t = (text || input).trim()
     if (!t && attachedFiles.length === 0) return
 
-    // Encode files
     let filesPayload = []
     let filesForMsg = [...attachedFiles]
     if (attachedFiles.length > 0) {
       try {
         filesPayload = await Promise.all(
-          attachedFiles.map(async f => ({
-            base64: await fileToBase64(f),
-            mime_type: f.type,
-          }))
+          attachedFiles.map(async f => ({ base64: await fileToBase64(f), mime_type: f.type }))
         )
-      } catch {
-        toast('Ошибка чтения файла', 'error'); return
-      }
+      } catch { toast('Ошибка чтения файла', 'error'); return }
     }
 
     const userText = t || '(файл)'
@@ -330,7 +281,6 @@ export default function ChatPage({ initMsg, clearInitMsg }) {
     setAttachedFiles([])
     setLoading(true)
 
-    // Save to DB (without file blob in messages)
     const msgsForDb = newMsgs.map(m => ({ role: m.role, text: m.text }))
 
     let chatId = activeChatId
@@ -359,10 +309,10 @@ export default function ChatPage({ initMsg, clearInitMsg }) {
       const finalForDb = finalMsgs.map(m => ({ role: m.role, text: m.text }))
       if (chatId) await supabase.from('chats').update({ messages: finalForDb }).eq('id', chatId)
     } catch (e) {
-      toast('Ошибка соединения ✗', 'error')
+      toast('Ошибка соединения', 'error')
       setMsgs(m => [...m, {
         role: 'ai',
-        text: `❌ Ошибка: ${e.message}\n\nПроверьте что переменная NVIDIA_API_KEY указана в настройках Vercel.`,
+        text: `Ошибка: ${e.message}\n\nПроверьте что переменная NVIDIA_API_KEY указана в настройках Vercel.`,
       }])
     } finally {
       setLoading(false)
@@ -372,7 +322,6 @@ export default function ChatPage({ initMsg, clearInitMsg }) {
   const handleAction = (action) => {
     setInput(action)
     inputRef.current?.focus()
-    // Auto-send after brief delay
     setTimeout(() => send(action), 100)
   }
 
@@ -380,37 +329,35 @@ export default function ChatPage({ initMsg, clearInitMsg }) {
 
   return (
     <div style={{ display: 'flex', height: '100%', position: 'relative' }}>
-
-      {/* Chat history sidebar */}
       {sidebarOpen && (
         <div style={{
-          width: 256, background: '#0F1117', borderRight: '1px solid #2D3748',
+          width: 256, background: 'var(--bg-dark)', borderRight: '1px solid var(--border)',
           display: 'flex', flexDirection: 'column', flexShrink: 0,
         }}>
           <div style={{ padding: 14 }}>
             <button className="btn btn-primary" onClick={newChat} style={{ width: '100%' }}>
-              + Новый диалог
+              <Plus size={16} /> Новый диалог
             </button>
           </div>
           <div style={{ flex: 1, overflowY: 'auto', padding: '0 10px 16px' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: '#4A5568', textTransform: 'uppercase', marginBottom: 10, paddingLeft: 4 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted-dark)', textTransform: 'uppercase', marginBottom: 10, paddingLeft: 4, letterSpacing: 0.5 }}>
               История
             </div>
             {chats.map(c => (
               <div key={c.id} onClick={() => loadChat(c.id)} style={{
-                padding: '9px 10px', borderRadius: 8, marginBottom: 4,
+                padding: '9px 10px', borderRadius: 'var(--radius-sm)', marginBottom: 4,
                 cursor: 'pointer', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                background: c.id === activeChatId ? '#1e2a4a' : 'transparent',
-                color: c.id === activeChatId ? '#fff' : '#A0AEC0',
-                border: `1px solid ${c.id === activeChatId ? '#2563eb44' : 'transparent'}`,
+                background: c.id === activeChatId ? 'var(--accent-glow)' : 'transparent',
+                color: c.id === activeChatId ? 'var(--text-bright)' : 'var(--muted)',
+                border: `1px solid ${c.id === activeChatId ? 'rgba(79,142,247,0.2)' : 'transparent'}`,
                 transition: 'all .15s',
               }}>
-                <div style={{ fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1 }}>
-                  💬 {c.title}
+                <div style={{ fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', flex: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <MessageSquare size={13} /> {c.title}
                 </div>
                 <button onClick={e => deleteChat(c.id, e)}
-                  style={{ background: 'none', border: 'none', color: '#fc8181', cursor: 'pointer', opacity: c.id === activeChatId ? 1 : 0.4, padding: '0 2px' }}>
-                  ×
+                  style={{ background: 'none', border: 'none', color: 'var(--red)', cursor: 'pointer', opacity: c.id === activeChatId ? 1 : 0.4, padding: '0 2px', display: 'flex' }}>
+                  <Trash2 size={14} />
                 </button>
               </div>
             ))}
@@ -418,66 +365,62 @@ export default function ChatPage({ initMsg, clearInitMsg }) {
         </div>
       )}
 
-      {/* Main area */}
       <div
         style={{
           flex: 1, display: 'flex', flexDirection: 'column', height: '100%',
-          background: isDragging ? 'rgba(79,142,247,0.05)' : '#13151c',
-          border: isDragging ? '2px dashed #4F8EF7' : '2px dashed transparent',
+          background: isDragging ? 'rgba(79,142,247,0.03)' : 'var(--bg)',
+          border: isDragging ? '2px dashed var(--accent)' : '2px dashed transparent',
           transition: 'all .2s', position: 'relative',
         }}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
       >
-        {/* Drag overlay */}
         {isDragging && (
           <div style={{
             position: 'absolute', inset: 0, zIndex: 50,
             display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'rgba(79,142,247,0.08)', backdropFilter: 'blur(2px)',
+            background: 'rgba(79,142,247,0.06)', backdropFilter: 'blur(2px)',
             pointerEvents: 'none',
           }}>
             <div style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 48, marginBottom: 12 }}>📎</div>
-              <div style={{ fontSize: 16, color: '#4F8EF7', fontWeight: 700 }}>Перетащите файл сюда</div>
-              <div style={{ fontSize: 13, color: '#A0AEC0', marginTop: 4 }}>JPG, PNG, PDF, TXT — до 10MB</div>
+              <Paperclip size={48} style={{ color: 'var(--accent)', marginBottom: 12 }} />
+              <div style={{ fontSize: 16, color: 'var(--accent)', fontWeight: 700 }}>Перетащите файл сюда</div>
+              <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>JPG, PNG, PDF, TXT — до 10MB</div>
             </div>
           </div>
         )}
 
-        {/* Header */}
         <div style={{ padding: '16px 22px 0', display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>
           <button className="btn-icon" onClick={() => setSidebarOpen(!sidebarOpen)}>
-            {sidebarOpen ? '◀' : '▶'}
+            {sidebarOpen ? <PanelLeftClose size={18} /> : <PanelLeftOpen size={18} />}
           </button>
           <div>
-            <h1 style={{ fontSize: 18, fontWeight: 800, margin: 0 }}>💬 ИИ-Бухгалтер</h1>
-            <div style={{ fontSize: 12, color: '#A0AEC0', marginTop: 2 }}>
+            <h1 style={{ fontSize: 18, fontWeight: 800, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Bot size={20} style={{ color: 'var(--accent)' }} /> ИИ-Бухгалтер
+            </h1>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
               NVIDIA AI · Анализирует документы и изображения
             </div>
           </div>
         </div>
 
-        {/* Messages */}
         <div style={{
           flex: 1, overflowY: 'auto', padding: '16px 22px',
           display: 'flex', flexDirection: 'column', gap: 16,
         }}>
-          {msgs.map((m, i) => (
-            <Message key={i} msg={m} onAction={handleAction} />
-          ))}
+          {msgs.map((m, i) => <Message key={i} msg={m} onAction={handleAction} />)}
 
           {loading && (
             <div style={{ display: 'flex', gap: 10 }}>
               <div style={{
-                width: 34, height: 34, borderRadius: '50%',
-                background: 'linear-gradient(135deg,#1e3a8a,#4F8EF7)',
+                width: 34, height: 34, borderRadius: 'var(--radius-md)',
+                background: 'var(--gradient-primary)',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}>🤖</div>
+              }}><Bot size={18} color="#fff" /></div>
               <div style={{
-                background: '#171923', border: '1px solid #2D3748',
-                borderRadius: '4px 14px 14px 14px', padding: '14px 18px',
+                background: 'var(--bg-card)', border: '1px solid var(--border)',
+                borderRadius: '4px 16px 16px 16px', padding: '14px 18px',
               }} className="typing">
                 <span /><span /><span />
               </div>
@@ -486,48 +429,41 @@ export default function ChatPage({ initMsg, clearInitMsg }) {
           <div ref={endRef} />
         </div>
 
-        {/* Input area */}
-        <div style={{ padding: '12px 22px 20px', borderTop: '1px solid #2D3748', flexShrink: 0 }}>
-
-          {/* Hints */}
+        <div style={{ padding: '12px 22px 20px', borderTop: '1px solid var(--border)', flexShrink: 0 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
             {HINTS.map(h => (
-              <button key={h} className="btn btn-ghost btn-sm" style={{ borderRadius: 20, fontSize: 12 }}
-                onClick={() => send(h)}>{h}</button>
+              <button key={h.text} className="btn btn-ghost btn-sm" style={{ borderRadius: 20, fontSize: 12 }}
+                onClick={() => send(h.text)}>
+                <h.icon size={13} /> {h.text}
+              </button>
             ))}
           </div>
 
-          {/* File previews */}
           {attachedFiles.length > 0 && (
             <div style={{ display: 'flex', gap: 10, marginBottom: 10, flexWrap: 'wrap' }}>
-              {attachedFiles.map((f, i) => (
-                <FileChip key={i} file={f} onRemove={() => removeFile(i)} />
-              ))}
+              {attachedFiles.map((f, i) => <FileChip key={i} file={f} onRemove={() => removeFile(i)} />)}
             </div>
           )}
 
-          {/* Input row */}
           <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-            {/* Attach button */}
             <button
-              title="Прикрепить файл (JPG, PNG, PDF, TXT · до 10MB · макс 3 файла)"
+              title="Прикрепить файл"
               onClick={() => fileRef.current?.click()}
+              className="btn-icon"
               style={{
-                width: 42, height: 42, borderRadius: 10, flexShrink: 0,
-                background: attachedFiles.length > 0 ? '#172040' : 'transparent',
-                border: `1px solid ${attachedFiles.length > 0 ? '#4F8EF7' : '#2D3748'}`,
-                color: attachedFiles.length > 0 ? '#4F8EF7' : '#A0AEC0',
-                cursor: 'pointer', fontSize: 18,
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                transition: 'all .2s', position: 'relative',
+                width: 42, height: 42, flexShrink: 0,
+                background: attachedFiles.length > 0 ? 'var(--accent-glow)' : 'transparent',
+                borderColor: attachedFiles.length > 0 ? 'var(--accent)' : 'var(--border)',
+                color: attachedFiles.length > 0 ? 'var(--accent)' : 'var(--muted)',
+                position: 'relative',
               }}
             >
-              📎
+              <Paperclip size={18} />
               {attachedFiles.length > 0 && (
                 <span style={{
                   position: 'absolute', top: -6, right: -6,
                   width: 18, height: 18, borderRadius: '50%',
-                  background: '#4F8EF7', color: '#fff',
+                  background: 'var(--accent)', color: '#fff',
                   fontSize: 10, fontWeight: 800,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>
@@ -542,7 +478,6 @@ export default function ChatPage({ initMsg, clearInitMsg }) {
               onChange={e => { validateAndAddFiles(e.target.files); e.target.value = '' }}
             />
 
-            {/* Text input */}
             <input
               ref={inputRef}
               className="input"
@@ -553,19 +488,18 @@ export default function ChatPage({ initMsg, clearInitMsg }) {
               style={{ flex: 1 }}
             />
 
-            {/* Send button */}
             <button
               className="btn btn-primary"
               onClick={() => send()}
               disabled={!canSend}
               style={{ minWidth: 110, height: 42, flexShrink: 0 }}
             >
-              {loading ? '...' : 'Отправить ↗'}
+              {loading ? '...' : <><Send size={16} /> Отправить</>}
             </button>
           </div>
 
-          <div style={{ fontSize: 11, color: '#4A5568', marginTop: 7, textAlign: 'center' }}>
-            📎 Drag & Drop файла в область чата · JPG, PNG, PDF, TXT · до 10MB · до 3 файлов
+          <div style={{ fontSize: 11, color: 'var(--muted-dark)', marginTop: 7, textAlign: 'center', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+            <Paperclip size={10} /> Drag & Drop файла в область чата · JPG, PNG, PDF, TXT · до 10MB · до 3 файлов
           </div>
         </div>
       </div>

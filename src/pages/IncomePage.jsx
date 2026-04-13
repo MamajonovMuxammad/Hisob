@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useToast } from '../components/Toast'
+import {
+  Wallet, TrendingUp, TrendingDown, Plus, Trash2, ArrowUpCircle,
+  ArrowDownCircle, Banknote, Filter,
+} from 'lucide-react'
 
 const CATS_INCOME  = ['Оплата от клиента', 'Предоплата', 'Возврат', 'Прочее']
 const CATS_EXPENSE = ['Зарплата', 'Аренда', 'Налоги', 'Материалы', 'Реклама', 'Прочее']
-
 const fmt = n => Number(n || 0).toLocaleString('ru-RU')
 
 const thisMonth = () => {
@@ -21,29 +24,20 @@ function AddModal({ onClose, onAdded, docs }) {
   const toast = useToast()
   const [form, setForm] = useState({
     type: 'income', amount: '', category: 'Оплата от клиента',
-    description: '', date: new Date().toISOString().slice(0, 10),
-    linked_doc: '',
+    description: '', date: new Date().toISOString().slice(0, 10), linked_doc: '',
   })
   const [loading, setLoading] = useState(false)
-
   const cats = form.type === 'income' ? CATS_INCOME : CATS_EXPENSE
 
   const save = async () => {
     if (!form.amount) return
     setLoading(true)
-    const payload = {
-      type: form.type, amount: parseFloat(form.amount),
-      category: form.category, description: form.description, date: form.date,
-    }
+    const payload = { type: form.type, amount: parseFloat(form.amount), category: form.category, description: form.description, date: form.date }
     if (form.linked_doc) payload.description = `[${form.linked_doc}] ${form.description}`
     const { error } = await supabase.from('transactions').insert(payload)
     setLoading(false)
-    if (!error) {
-      toast('Запись сохранена ✓')
-      onAdded(); onClose()
-    } else {
-      toast('Ошибка сохранения ✗', 'error')
-    }
+    if (!error) { toast('Запись сохранена'); onAdded(); onClose() }
+    else toast('Ошибка сохранения', 'error')
   }
 
   return (
@@ -53,16 +47,14 @@ function AddModal({ onClose, onAdded, docs }) {
           <span className="modal-title">Добавить запись</span>
           <button className="modal-close" onClick={onClose}>×</button>
         </div>
-
         <div className="toggle-group" style={{ marginBottom: 18 }}>
-          {[['income', '💚 Доход'], ['expense', '🔴 Расход']].map(([v, l]) => (
+          {[['income', 'Доход', ArrowUpCircle], ['expense', 'Расход', ArrowDownCircle]].map(([v, l, Icon]) => (
             <button key={v}
               className={`toggle-btn${form.type === v ? ' active' : ''}`}
               onClick={() => setForm(f => ({ ...f, type: v, category: v === 'income' ? CATS_INCOME[0] : CATS_EXPENSE[0] }))}
-            >{l}</button>
+            ><Icon size={14} /> {l}</button>
           ))}
         </div>
-
         {[
           { label: 'Сумма (сум)', key: 'amount', type: 'number', ph: '1 000 000' },
           { label: 'Описание', key: 'description', type: 'text', ph: 'Краткое описание' },
@@ -70,19 +62,15 @@ function AddModal({ onClose, onAdded, docs }) {
         ].map(f => (
           <div key={f.key} className="form-group">
             <label className="label">{f.label}</label>
-            <input className="input" type={f.type} placeholder={f.ph}
-              value={form[f.key]} onChange={e => setForm(fm => ({ ...fm, [f.key]: e.target.value }))} />
+            <input className="input" type={f.type} placeholder={f.ph} value={form[f.key]} onChange={e => setForm(fm => ({ ...fm, [f.key]: e.target.value }))} />
           </div>
         ))}
-
         <div className="form-group">
           <label className="label">Категория</label>
           <select className="input" value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}>
             {cats.map(c => <option key={c}>{c}</option>)}
           </select>
         </div>
-
-        {/* Link to document for income */}
         {form.type === 'income' && docs.length > 0 && (
           <div className="form-group">
             <label className="label">Привязать к документу (необязательно)</label>
@@ -92,7 +80,6 @@ function AddModal({ onClose, onAdded, docs }) {
             </select>
           </div>
         )}
-
         <button className="btn btn-primary" onClick={save} disabled={loading} style={{ width: '100%', padding: 12 }}>
           {loading ? 'Сохранение...' : 'Сохранить'}
         </button>
@@ -106,15 +93,63 @@ function DeltaBadge({ curr, prev }) {
   const delta = prev === 0 ? 0 : ((curr - prev) / prev * 100)
   const up = delta >= 0
   return (
-    <span style={{
-      fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20,
-      background: up ? '#0d2818' : '#2d1515',
-      color: up ? '#68d391' : '#fc8181',
-      border: `1px solid ${up ? '#276749' : '#9b2c2c'}`,
-      marginLeft: 8,
-    }}>
-      {up ? '↑' : '↓'} {Math.abs(delta).toFixed(0)}%
+    <span className={`badge ${up ? 'badge-green' : 'badge-red'}`} style={{ marginLeft: 8 }}>
+      {up ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
+      {Math.abs(delta).toFixed(0)}%
     </span>
+  )
+}
+
+function SVGBarChart({ data, height = 120 }) {
+  const max = Math.max(...data.flatMap(w => [w.inc, w.exp]), 1)
+  const chartW = 300
+  const barGroupW = chartW / data.length
+  const barW = barGroupW * 0.3
+  const [hover, setHover] = useState(null)
+
+  return (
+    <div style={{ position: 'relative' }}>
+      <svg viewBox={`0 0 ${chartW} ${height + 20}`} style={{ width: '100%', height: height + 20 }}>
+        {[0.25, 0.5, 0.75, 1].map(f => (
+          <line key={f} x1={0} y1={height - f * height + 5} x2={chartW} y2={height - f * height + 5}
+            stroke="var(--border)" strokeWidth={0.5} strokeDasharray="4" />
+        ))}
+        {data.map((w, i) => {
+          const x = i * barGroupW + barGroupW * 0.15
+          const incH = (w.inc / max) * (height - 10)
+          const expH = (w.exp / max) * (height - 10)
+          const weekStart = i * 7 + 1
+          const weekEnd = Math.min(weekStart + 6, 31)
+          const isHovered = hover === i
+          return (
+            <g key={i}
+              onMouseEnter={() => setHover(i)}
+              onMouseLeave={() => setHover(null)}
+              style={{ cursor: 'pointer' }}
+            >
+              <rect x={x} y={height - incH} width={barW} height={incH} rx={3}
+                fill="var(--green)" opacity={isHovered ? 1 : 0.75} style={{ transition: 'all .2s' }} />
+              <rect x={x + barW + 4} y={height - expH} width={barW} height={expH} rx={3}
+                fill="var(--red)" opacity={isHovered ? 0.9 : 0.55} style={{ transition: 'all .2s' }} />
+              <text x={x + barW + 2} y={height + 14} fill="var(--muted-dark)" fontSize="9" textAnchor="middle">
+                {weekStart}-{weekEnd}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+      {hover !== null && (
+        <div style={{
+          position: 'absolute', top: 4, right: 4,
+          background: 'var(--bg-card)', border: '1px solid var(--border)',
+          borderRadius: 'var(--radius-sm)', padding: '6px 10px', fontSize: 11,
+          boxShadow: 'var(--shadow-sm)', pointerEvents: 'none',
+        }}>
+          <div style={{ color: 'var(--green)', fontWeight: 600 }}>Доход: {fmt(data[hover].inc)}</div>
+          <div style={{ color: 'var(--red)', fontWeight: 600 }}>Расход: {fmt(data[hover].exp)}</div>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -147,7 +182,6 @@ export default function IncomePage() {
     fetchAll()
   }
 
-  // Current month stats
   const cur = records.filter(r => r.date?.startsWith(monthFilter))
   const prev = records.filter(r => r.date?.startsWith(prevMonthStr()))
 
@@ -159,14 +193,11 @@ export default function IncomePage() {
   const prevExpense = prev.filter(r => r.type === 'expense').reduce((s, r) => s + Number(r.amount), 0)
   const prevProfit  = prevIncome - prevExpense
 
-  // Weekly bar chart (current month)
-  const weeks = [1, 2, 3, 4]
   const getWeek = d => Math.min(4, Math.ceil(new Date(d).getDate() / 7))
-  const wData = weeks.map(w => ({
-    inc: cur.filter(r => r.type === 'income'  && getWeek(r.date) === w).reduce((s, r) => s + Number(r.amount), 0),
+  const wData = [1, 2, 3, 4].map(w => ({
+    inc: cur.filter(r => r.type === 'income' && getWeek(r.date) === w).reduce((s, r) => s + Number(r.amount), 0),
     exp: cur.filter(r => r.type === 'expense' && getWeek(r.date) === w).reduce((s, r) => s + Number(r.amount), 0),
   }))
-  const maxVal = Math.max(...wData.flatMap(w => [w.inc, w.exp]), 1)
 
   const months = [...new Set(records.map(r => r.date?.slice(0, 7)))].filter(Boolean).sort().reverse()
   const base = records.filter(r => r.date?.startsWith(monthFilter))
@@ -182,71 +213,64 @@ export default function IncomePage() {
     <div style={{ padding: '24px 28px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
         <div className="page-header" style={{ marginBottom: 0 }}>
-          <h1 className="page-title">💰 Доходы и расходы</h1>
+          <h1 className="page-title"><Wallet /> Доходы и расходы</h1>
           <p className="page-subtitle">Финансовый учёт — {labelMonth(monthFilter)}</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setShowModal(true)}>+ Добавить</button>
+        <button className="btn btn-primary" onClick={() => setShowModal(true)}><Plus size={16} /> Добавить</button>
       </div>
 
-      {/* Stats */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16, marginBottom: 24 }}>
         {[
-          { label: 'Доходы', val: curIncome,  prev: prevIncome,  cls: 'stat-green',  color: '#48bb78', icon: '💚' },
-          { label: 'Расходы', val: curExpense, prev: prevExpense, cls: 'stat-red',    color: '#fc8181', icon: '🔴' },
-          { label: 'Прибыль', val: curProfit,  prev: prevProfit,  cls: curProfit >= 0 ? 'stat-yellow' : 'stat-red', color: curProfit >= 0 ? '#f6e05e' : '#fc8181', icon: '💛' },
+          { label: 'Доходы', val: curIncome, prev: prevIncome, cls: 'stat-green', color: 'var(--green)', icon: TrendingUp },
+          { label: 'Расходы', val: curExpense, prev: prevExpense, cls: 'stat-red', color: 'var(--red)', icon: TrendingDown },
+          { label: 'Прибыль', val: curProfit, prev: prevProfit, cls: curProfit >= 0 ? 'stat-yellow' : 'stat-red', color: curProfit >= 0 ? 'var(--yellow)' : 'var(--red)', icon: Banknote },
         ].map(s => (
           <div key={s.label} className={`stat-card ${s.cls} fade-up`}>
-            <div style={{ fontSize: 12, color: '#A0AEC0', marginBottom: 8 }}>{s.icon} {s.label}</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 600, textTransform: 'uppercase' }}>{s.label}</span>
+              <s.icon size={16} style={{ color: s.color, opacity: 0.6 }} />
+            </div>
             <div style={{ fontSize: 26, fontWeight: 800, color: s.color }}>{fmt(s.val)}</div>
-            <div style={{ fontSize: 12, color: '#A0AEC0', marginTop: 4, display: 'flex', alignItems: 'center' }}>
+            <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4, display: 'flex', alignItems: 'center' }}>
               сум <DeltaBadge curr={s.val} prev={s.prev} />
             </div>
           </div>
         ))}
       </div>
 
-      {/* Chart */}
       <div className="card" style={{ padding: '18px 22px', marginBottom: 24 }}>
-        <p style={{ fontSize: 13, fontWeight: 600, color: '#A0AEC0', marginBottom: 14 }}>Доходы vs Расходы по неделям</p>
-        <div style={{ display: 'flex', gap: 16, alignItems: 'flex-end', height: 110 }}>
-          {wData.map((w, i) => {
-            const weekStart = i * 7 + 1
-            const weekEnd = Math.min(weekStart + 6, 31)
-            const label = `${weekStart}-${weekEnd}`
-            return (
-              <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                <div style={{ width: '100%', display: 'flex', gap: 4, alignItems: 'flex-end', height: 90 }}>
-                  <div style={{ flex: 1, background: '#48bb78', borderRadius: '4px 4px 0 0', height: `${(w.inc / maxVal) * 100}%`, minHeight: 3, transition: 'height .5s' }} />
-                  <div style={{ flex: 1, background: '#fc8181', borderRadius: '4px 4px 0 0', height: `${(w.exp / maxVal) * 100}%`, minHeight: 3, transition: 'height .5s' }} />
-                </div>
-                <span style={{ fontSize: 10, color: '#A0AEC0' }}>{label}</span>
-              </div>
-            )
-          })}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginLeft: 12, paddingBottom: 20 }}>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: '#A0AEC0' }}><span style={{ width: 10, height: 10, background: '#48bb78', borderRadius: 2, display: 'inline-block' }} /> Доходы</div>
-            <div style={{ display: 'flex', gap: 6, alignItems: 'center', fontSize: 12, color: '#A0AEC0' }}><span style={{ width: 10, height: 10, background: '#fc8181', borderRadius: 2, display: 'inline-block' }} /> Расходы</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+          <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-bright)' }}>Доходы vs Расходы по неделям</p>
+          <div style={{ display: 'flex', gap: 12 }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--muted)' }}>
+              <span style={{ width: 8, height: 8, background: 'var(--green)', borderRadius: 2, display: 'inline-block' }} /> Доходы
+            </span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--muted)' }}>
+              <span style={{ width: 8, height: 8, background: 'var(--red)', borderRadius: 2, display: 'inline-block' }} /> Расходы
+            </span>
           </div>
         </div>
+        <SVGBarChart data={wData} />
       </div>
 
-      {/* Filter + Table */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap', alignItems: 'center' }}>
         <select className="input" style={{ height: 34, padding: '0 10px', width: 'auto', fontSize: 13 }}
           value={monthFilter} onChange={e => setMonthFilter(e.target.value)}>
           {months.map(m => <option key={m} value={m}>{labelMonth(m)}</option>)}
         </select>
-        {[['all', 'Все'], ['income', '💚 Доходы'], ['expense', '🔴 Расходы']].map(([v, l]) => (
-          <button key={v} className={`btn${filter === v ? ' btn-primary' : ' btn-ghost'} btn-sm`} onClick={() => setFilter(v)}>{l}</button>
+        {[['all', 'Все', Filter], ['income', 'Доходы', TrendingUp], ['expense', 'Расходы', TrendingDown]].map(([v, l, Icon]) => (
+          <button key={v} className={`btn${filter === v ? ' btn-primary' : ' btn-ghost'} btn-sm`} onClick={() => setFilter(v)}>
+            <Icon size={13} /> {l}
+          </button>
         ))}
       </div>
 
       <div className="card table-wrap">
         {loading ? (
-          <div style={{ padding: 40, textAlign: 'center', color: '#A0AEC0' }}>Загрузка...</div>
+          <div style={{ padding: 40, textAlign: 'center', color: 'var(--muted)' }}>Загрузка...</div>
         ) : filtered.length === 0 ? (
           <div className="empty-state">
-            <div className="icon">💸</div>
+            <Wallet size={48} />
             <h3>Записей нет</h3>
             <p>Добавьте первую транзакцию</p>
           </div>
@@ -259,13 +283,13 @@ export default function IncomePage() {
               {filtered.map(r => (
                 <tr key={r.id}>
                   <td><span className={`badge ${r.type === 'income' ? 'badge-green' : 'badge-red'}`}>{r.type === 'income' ? 'Доход' : 'Расход'}</span></td>
-                  <td style={{ color: '#A0AEC0', fontSize: 13 }}>{r.category}</td>
-                  <td style={{ color: '#E2E8F0', maxWidth: 220 }}>{r.description}</td>
-                  <td style={{ color: '#A0AEC0', fontSize: 13 }}>{r.date}</td>
-                  <td style={{ color: r.type === 'income' ? '#48bb78' : '#fc8181', fontWeight: 700 }}>
+                  <td style={{ color: 'var(--muted)', fontSize: 13 }}>{r.category}</td>
+                  <td style={{ color: 'var(--text)', maxWidth: 220 }}>{r.description}</td>
+                  <td style={{ color: 'var(--muted)', fontSize: 13 }}>{r.date}</td>
+                  <td style={{ color: r.type === 'income' ? 'var(--green)' : 'var(--red)', fontWeight: 700 }}>
                     {r.type === 'income' ? '+' : '−'}{fmt(r.amount)}
                   </td>
-                  <td><button className="btn-icon" onClick={() => deleteRecord(r.id)} style={{ color: '#fc8181' }}>🗑</button></td>
+                  <td><button className="btn-icon" onClick={() => deleteRecord(r.id)} style={{ color: 'var(--red)' }}><Trash2 size={14} /></button></td>
                 </tr>
               ))}
             </tbody>

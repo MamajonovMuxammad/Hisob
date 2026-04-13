@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, createContext, useContext } from 'react'
+import { useState, useCallback, createContext, useContext } from 'react'
+import { CheckCircle, XCircle } from 'lucide-react'
 
 const ToastContext = createContext(null)
 
@@ -30,14 +31,14 @@ export function ToastProvider({ children }) {
       }}>
         {toasts.map(t => (
           <div key={t.id} style={{
-            background: t.type === 'error' ? '#2d1515' : '#0d2020',
-            border: `1px solid ${t.type === 'error' ? '#fc8181' : '#48bb78'}`,
-            color: t.type === 'error' ? '#fc8181' : '#68d391',
+            background: t.type === 'error' ? 'var(--red-dim)' : 'var(--green-dim)',
+            border: `1px solid ${t.type === 'error' ? 'rgba(248,113,113,0.3)' : 'rgba(52,211,153,0.3)'}`,
+            color: t.type === 'error' ? 'var(--red)' : 'var(--green)',
             padding: '12px 20px',
-            borderRadius: 12,
+            borderRadius: 'var(--radius-md)',
             fontSize: 14,
             fontWeight: 600,
-            boxShadow: '0 8px 30px rgba(0,0,0,0.4)',
+            boxShadow: 'var(--shadow-lg)',
             display: 'flex',
             alignItems: 'center',
             gap: 10,
@@ -46,17 +47,11 @@ export function ToastProvider({ children }) {
             minWidth: 220,
             backdropFilter: 'blur(10px)',
           }}>
-            <span style={{ fontSize: 18 }}>{t.type === 'error' ? '✗' : '✓'}</span>
+            {t.type === 'error' ? <XCircle size={18} /> : <CheckCircle size={18} />}
             {t.message}
           </div>
         ))}
       </div>
-      <style>{`
-        @keyframes slideInRight {
-          from { transform: translateX(100px); opacity: 0; }
-          to   { transform: translateX(0);    opacity: 1; }
-        }
-      `}</style>
     </ToastContext.Provider>
   )
 }
