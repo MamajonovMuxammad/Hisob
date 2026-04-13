@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm'
 import { supabase } from '../lib/supabase'
 import DocumentCard from '../components/DocumentCard'
 import { useToast } from '../components/Toast'
+import { downloadHtmlAsPdf } from '../lib/generatePdf'
 import {
   Bot, User, Plus, Trash2, PanelLeftClose, PanelLeftOpen,
   Paperclip, Send, FileText, Image, Download, MessageSquare,
@@ -159,16 +160,9 @@ function Message({ msg, onAction }) {
             {isAi && parsed.plainText && (
               <div style={{ marginTop: 8 }}>
                 <button onClick={() => {
-                  import('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js')
-                    .catch(() => {})
                   const el = ref.current?.querySelector('.markdown-body')
-                  if (!el || !window.html2pdf) return
-                  const clone = el.cloneNode(true)
-                  clone.style.cssText = 'background:#fff;color:#000;padding:40px;font-size:12px;'
-                  window.html2pdf().set({
-                    margin: 10, filename: 'hisob_ai.pdf',
-                    html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4' }
-                  }).from(clone).save()
+                  if (!el) return
+                  downloadHtmlAsPdf(el, 'hisob_ai.pdf')
                 }} className="btn-icon" style={{ fontSize: 11, padding: '3px 8px', gap: 4 }}>
                   <Download size={12} /> PDF
                 </button>

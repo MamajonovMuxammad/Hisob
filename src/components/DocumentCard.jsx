@@ -1,42 +1,30 @@
-import { Download, Copy } from 'lucide-react'
+import { useState } from 'react'
+import { Download, Copy, CheckCircle, Loader } from 'lucide-react'
+import { downloadDocumentPdf } from '../lib/generatePdf'
 
 const fmt = n => Number(n || 0).toLocaleString('ru-RU')
-
-function buildText(doc) {
-  let t = `${doc.title}\n`
-  if (doc.date) t += `Дата: ${doc.date}\n`
-  t += '\n'
-  for (const [k, v] of Object.entries(doc.fields || {})) t += `${k}: ${v}\n`
-  if (doc.items?.length) {
-    t += '\n'
-    if (doc.type === 'payroll') {
-      t += '№ | ФИО | Должность | Оклад | Дни | Премия | НДФЛ | ИНПС | На руки\n---\n'
-      doc.items.forEach(it =>
-        t += `${it.num} | ${it.name} | ${it.position} | ${it.salary} | ${it.days} | ${it.bonus || 0} | ${it.ndfl} | ${it.inps} | ${it.net}\n`
-      )
-      t += '\n'
-      if (doc.totalGross) t += `Итого (брутто): ${doc.totalGross} сум\n`
-      if (doc.totalTax) t += `Итого налогов: ${doc.totalTax} сум\n`
-      if (doc.totalNet) t += `Итого (нетто): ${doc.totalNet} сум\n`
-    } else {
-      t += '№ | Наименование | Ед. | Кол-во | Цена | Сумма\n---\n'
-      doc.items.forEach(it =>
-        t += `${it.num} | ${it.name} | ${it.unit} | ${it.qty} | ${it.price} | ${it.total}\n`
-      )
-      t += '\n'
-      if (doc.subtotal) t += `Итого: ${doc.subtotal} сум\n`
-      if (doc.vat && doc.vat !== '0') t += `НДС 12%: ${doc.vat} сум\n`
-      if (doc.total) t += `ИТОГО К ОПЛАТЕ: ${doc.total} сум\n`
-      if (doc.totalWords) t += `Прописью: ${doc.totalWords}\n`
-    }
-  }
-  if (doc.footer) t += `\n${doc.footer}\n`
-  return t
-}
 
 export default function DocumentCard({ doc }) {
   const isPayroll = doc.type === 'payroll'
   const hasItems = doc.items?.length > 0
+  const [downloading, setDownloading] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  const handleDownloadPdf = () => {
+    setDownloading(true)
+    try {
+      downloadDocumentPdf(doc)
+    } finally {
+      setTimeout(() => setDownloading(false), 2000)
+    }
+  }
+
+  const handleCopy = () => {
+    const text = buildPlainText(doc)
+    navigator.clipboard.writeText(text)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
 
   const thStyle = {
     padding: '8px 10px', fontSize: 12, color: 'var(--muted)', fontWeight: 600,
@@ -142,18 +130,13 @@ export default function DocumentCard({ doc }) {
       )}
 
       <div style={{ display: 'flex', gap: 10 }}>
-        <button onClick={() => {
-          const blob = new Blob([buildText(doc)], { type: 'text/plain;charset=utf-8' })
-          const url = URL.createObjectURL(blob)
-          const a = document.createElement('a')
-          a.href = url; a.download = `${doc.type}_${Date.now()}.txt`; a.click()
-          URL.revokeObjectURL(url)
-        }} className="btn btn-primary" style={{ flex: 1, fontSize: 13 }}>
-          <Download size={14} /> Скачать .txt
+        <button onClick={handleDownloadPdf} disabled={downloading}
+          className="btn btn-primary" style={{ flex: 1, fontSize: 13 }}>
+          {downloading ? <><Loader size={14} style={{ animation: 'spin 1s linear infinite' }} /> Генерация...</> : <><Download size={14} /> Скачать PDF</>}
         </button>
-        <button onClick={() => navigator.clipboard.writeText(buildText(doc))}
+        <button onClick={handleCopy}
           className="btn btn-ghost" style={{ flex: 1, fontSize: 13 }}>
-          <Copy size={14} /> Копировать
+          {copied ? <><CheckCircle size={14} /> Скопировано</> : <><Copy size={14} /> Копировать</>}
         </button>
       </div>
     </div>
@@ -167,4 +150,32 @@ function TotalRow({ label, val, bold, color }) {
       <span style={{ fontSize: bold ? 15 : 13, fontWeight: bold ? 800 : 600, color: color || 'var(--text)' }}>{val}</span>
     </div>
   )
+}
+
+function buildPlainText(doc) {
+  let t = `${doc.title}\n`
+  if (doc.date) t += `Дата: ${doc.date}\n`
+  t += '\n'
+  for (const [k, v] of Object.entries(doc.fields || {})) t += `${k}: ${v}\n`
+  if (doc.items?.length) {
+    t += '\n'
+    if (doc.type === 'payroll') {
+      t += '№ | ФИО | Должность | Оклад | Дни | Премия | НДФЛ | ИНПС | На руки\n---\n'
+      doc.items.forEach(it => t += `${it.num} | ${it.name} | ${it.position} | ${it.salary} | ${it.days} | ${it.bonus || 0} | ${it.ndfl} | ${it.inps} | ${it.net}\n`)
+      t += '\n'
+      if (doc.totalGross) t += `Итого (брутто): ${fmt(doc.totalGross)} сум\n`
+      if (doc.totalTax) t += `Итого налогов: ${fmt(doc.totalTax)} сум\n`
+      if (doc.totalNet) t += `Итого (нетто): ${fmt(doc.totalNet)} сум\n`
+    } else {
+      t += '№ | Наименование | Ед. | Кол-во | Цена | Сумма\n---\n'
+      doc.items.forEach(it => t += `${it.num} | ${it.name} | ${it.unit} | ${it.qty} | ${it.price} | ${it.total}\n`)
+      t += '\n'
+      if (doc.subtotal) t += `Итого: ${fmt(doc.subtotal)} сум\n`
+      if (doc.vat && doc.vat !== '0') t += `НДС 12%: ${fmt(doc.vat)} сум\n`
+      if (doc.total) t += `ИТОГО К ОПЛАТЕ: ${fmt(doc.total)} сум\n`
+      if (doc.totalWords) t += `Прописью: ${doc.totalWords}\n`
+    }
+  }
+  if (doc.footer) t += `\n${doc.footer}\n`
+  return t
 }

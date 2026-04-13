@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { useToast } from '../components/Toast'
 import DocumentCard from '../components/DocumentCard'
+import { downloadHtmlAsPdf } from '../lib/generatePdf'
 import {
   Users, Plus, Trash2, FileText, ClipboardList, UserCircle,
   Briefcase, CreditCard, Calendar, Printer, Download, Copy,
@@ -165,12 +166,7 @@ function PayslipModal({ emp, onClose }) {
               }}><Printer size={13} /> Печать</button>
               <button className="btn btn-ghost btn-sm" onClick={() => {
                 const el = document.getElementById(`pdf-payslip-${emp.id}`)
-                const clone = el.cloneNode(true)
-                Object.assign(clone.style, { background: '#fff', color: '#000', padding: '40px', borderRadius: '0', fontSize: '12px', maxHeight: 'none', overflow: 'visible' })
-                clone.querySelectorAll('th, td').forEach(td => td.style.border = '1px solid #ccc')
-                clone.querySelectorAll('th').forEach(th => th.style.background = '#f5f5f5')
-                clone.querySelectorAll('h1, h2, h3, h4').forEach(h => h.style.color = '#000')
-                window.html2pdf().set({ margin: 10, pagebreak: { mode: 'avoid-all' }, filename: `расчётный_лист_${emp.name}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(clone).save()
+                if (el) downloadHtmlAsPdf(el, `расчётный_лист_${emp.name}.pdf`)
               }}><Download size={13} /> PDF</button>
             </div>
           </>
