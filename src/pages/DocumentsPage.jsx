@@ -195,19 +195,150 @@ function ActForm({ onGenerate, loading, settings }) {
   )
 }
 
-function SimpleForm({ docType, onGenerate, loading }) {
+function ContractForm({ onGenerate, loading, settings }) {
+  const [form, setForm] = useState({
+    number: 'ДУ-001',
+    date: new Date().toISOString().slice(0, 10),
+    client: '', clientInn: '', clientAddress: '', clientBank: '', clientDirector: '',
+    subject: '',
+    description: '',
+    obligations: '',
+    amount: '',
+    paymentTerms: 'Оплата производится в течение 5 банковских дней после подписания акта выполненных работ.',
+    duration: '',
+    startDate: new Date().toISOString().slice(0, 10),
+    endDate: '',
+    penalties: 'При нарушении сроков — пеня 0.1% от суммы договора за каждый день просрочки, но не более 10% от суммы договора.',
+    disputes: 'Споры решаются путём переговоров. При недостижении согласия — в Экономическом суде по месту нахождения ответчика.',
+    additionalTerms: '',
+    jurisdiction: 'Республика Узбекистан',
+  })
+  const f = (k, v) => setForm(prev => ({ ...prev, [k]: v }))
+  const inp = (label, key, ph, opts) => (
+    <div className="form-group" style={{ marginBottom: 0, ...(opts?.style || {}) }}>
+      <label className="label">{label}</label>
+      <input className="input" placeholder={ph || label} value={form[key]} onChange={e => f(key, e.target.value)} />
+    </div>
+  )
+  const area = (label, key, ph, rows = 3) => (
+    <div className="form-group" style={{ marginBottom: 0 }}>
+      <label className="label">{label}</label>
+      <textarea className="input" placeholder={ph || label} value={form[key]} onChange={e => f(key, e.target.value)}
+        rows={rows} style={{ resize: 'vertical', minHeight: rows * 24, fontFamily: 'inherit', lineHeight: 1.6 }} />
+    </div>
+  )
+
+  const handleGenerate = () => {
+    onGenerate({
+      docType: 'contract',
+      fields: {
+        'Номер договора': form.number,
+        'Дата': form.date,
+        'Исполнитель': settings.company || '___',
+        'ИНН исполнителя': settings.inn || '___',
+        'Директор исполнителя': settings.director || '___',
+        'Заказчик': form.client,
+        'ИНН заказчика': form.clientInn,
+        'Адрес заказчика': form.clientAddress,
+        'р/с, Банк заказчика': form.clientBank,
+        'Директор заказчика': form.clientDirector,
+        'Предмет договора': form.subject,
+        'Описание работ/услуг': form.description,
+        'Обязанности сторон': form.obligations,
+        'Сумма договора (сум)': form.amount,
+        'Условия оплаты': form.paymentTerms,
+        'Дата начала': form.startDate,
+        'Дата окончания': form.endDate,
+        'Срок выполнения': form.duration,
+        'Штрафные санкции': form.penalties,
+        'Разрешение споров': form.disputes,
+        'Дополнительные условия': form.additionalTerms,
+        'Юрисдикция': form.jurisdiction,
+      },
+    })
+  }
+
+  const sectionTitle = (text) => (
+    <p style={{ fontSize: 12, color: 'var(--accent)', fontWeight: 700, marginBottom: 4, marginTop: 16, textTransform: 'uppercase', letterSpacing: 0.5, display: 'flex', alignItems: 'center', gap: 6, borderBottom: '1px solid var(--border)', paddingBottom: 8 }}>{text}</p>
+  )
+
+  return (
+    <div>
+      {sectionTitle('Основные реквизиты')}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginBottom: 12 }}>
+        {inp('Номер договора', 'number', 'ДУ-001')}
+        <div className="form-group" style={{ marginBottom: 0 }}>
+          <label className="label">Дата заключения</label>
+          <input className="input" type="date" value={form.date} onChange={e => f('date', e.target.value)} />
+        </div>
+        {inp('Юрисдикция', 'jurisdiction', 'Республика Узбекистан')}
+      </div>
+
+      {sectionTitle('Данные заказчика')}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginBottom: 12 }}>
+        {inp('Заказчик (организация)', 'client', 'ООО "Пример"')}
+        {inp('ИНН заказчика', 'clientInn', '123456789')}
+        {inp('Директор заказчика', 'clientDirector', 'Иванов И.И.')}
+        {inp('Адрес заказчика', 'clientAddress', 'г. Ташкент, ул. ...')}
+        {inp('Банк и р/с заказчика', 'clientBank', 'р/с ..., Банк ..., МФО ...')}
+      </div>
+
+      {sectionTitle('Предмет и описание договора')}
+      {inp('Предмет договора (кратко)', 'subject', 'Оказание услуг по разработке ПО')}
+      <div style={{ height: 12 }} />
+      {area('Подробное описание работ/услуг', 'description', 'Опишите подробно: что именно должен сделать исполнитель, какие результаты ожидаются, этапы работ, критерии приёмки...', 5)}
+      <div style={{ height: 12 }} />
+      {area('Обязанности сторон', 'obligations', 'Исполнитель обязан: ...\nЗаказчик обязан: предоставить необходимую документацию, обеспечить доступ...', 4)}
+
+      {sectionTitle('Финансовые условия')}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginBottom: 12 }}>
+        {inp('Сумма договора (сум)', 'amount', '10 000 000')}
+      </div>
+      {area('Условия оплаты', 'paymentTerms', 'Предоплата 50%, остаток после подписания акта...', 3)}
+
+      {sectionTitle('Сроки')}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12, marginBottom: 12 }}>
+        <div className="form-group" style={{ marginBottom: 0 }}>
+          <label className="label">Дата начала</label>
+          <input className="input" type="date" value={form.startDate} onChange={e => f('startDate', e.target.value)} />
+        </div>
+        <div className="form-group" style={{ marginBottom: 0 }}>
+          <label className="label">Дата окончания</label>
+          <input className="input" type="date" value={form.endDate} onChange={e => f('endDate', e.target.value)} />
+        </div>
+        {inp('Срок выполнения', 'duration', '30 календарных дней')}
+      </div>
+
+      {sectionTitle('Ответственность и споры')}
+      {area('Штрафные санкции', 'penalties', 'Пеня за просрочку, условия расторжения...', 3)}
+      <div style={{ height: 12 }} />
+      {area('Порядок разрешения споров', 'disputes', 'Переговоры, медиация, суд...', 2)}
+      <div style={{ height: 12 }} />
+      {area('Дополнительные условия', 'additionalTerms', 'Конфиденциальность, форс-мажор, прочее...', 3)}
+
+      <div style={{ marginTop: 20 }}>
+        <button className="btn btn-primary" onClick={handleGenerate} disabled={loading} style={{ width: '100%', padding: 12 }}>
+          {loading ? 'Генерация...' : <><Sparkles size={16} /> Сгенерировать договор через ИИ</>}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function PayslipForm({ onGenerate, loading }) {
   const [form, setForm] = useState({})
+  const fields = ['ФИО сотрудника', 'ПИНФЛ', 'Должность', 'Оклад (сум)', 'Премия (сум)', 'Отработано дней', 'Месяц/год']
   return (
     <div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14, marginBottom: 16 }}>
-        {docType.fields.map(f => (
+        {fields.map(f => (
           <div key={f} className="form-group" style={{ marginBottom: 0 }}>
             <label className="label">{f}</label>
             <input className="input" placeholder={f} value={form[f] || ''} onChange={e => setForm(fm => ({ ...fm, [f]: e.target.value }))} />
           </div>
         ))}
       </div>
-      <button className="btn btn-primary" onClick={() => onGenerate({ docType: docType.key, fields: form })} disabled={loading} style={{ width: '100%', padding: 12 }}>
+      <button className="btn btn-primary" onClick={() => onGenerate({ docType: 'payslip', fields: form })} disabled={loading} style={{ width: '100%', padding: 12 }}>
         {loading ? 'Генерация...' : <><Sparkles size={16} /> Сгенерировать через ИИ</>}
       </button>
     </div>
@@ -237,13 +368,11 @@ function parseDoc(text) {
 }
 
 const DOC_TYPES = [
-  { icon: FileText, key: 'invoice', label: 'Счёт-фактура', hasItems: true, itemMode: 'invoice' },
-  { icon: CheckCircle, key: 'act', label: 'Акт выполненных работ', hasItems: true, itemMode: 'act' },
-  { icon: Package, key: 'waybill', label: 'Накладная', hasItems: true, itemMode: 'waybill' },
-  { icon: FileSignature, key: 'contract', label: 'Договор услуг', hasItems: false,
-    fields: ['Номер договора', 'Заказчик', 'ИНН заказчика', 'Адрес заказчика', 'р/с, Банк, МФО заказчика', 'Предмет договора', 'Сумма (сум)', 'Срок (дней)'] },
-  { icon: Banknote, key: 'payslip', label: 'Расчётный лист', hasItems: false,
-    fields: ['ФИО сотрудника', 'ПИНФЛ', 'Должность', 'Оклад (сум)', 'Премия (сум)', 'Отработано дней', 'Месяц/год'] },
+  { icon: FileText, key: 'invoice', label: 'Счёт-фактура', itemMode: 'invoice', desc: 'Таблица товаров/услуг' },
+  { icon: CheckCircle, key: 'act', label: 'Акт выполненных работ', itemMode: 'act', desc: 'Таблица выполненных работ' },
+  { icon: Package, key: 'waybill', label: 'Накладная', itemMode: 'waybill', desc: 'Таблица товаров' },
+  { icon: FileSignature, key: 'contract', label: 'Договор услуг', itemMode: 'contract', desc: 'Детальная форма с условиями' },
+  { icon: Banknote, key: 'payslip', label: 'Расчётный лист', itemMode: 'payslip', desc: 'Расчёт зарплаты' },
 ]
 
 function CreateDocumentView({ docType, onClose, onCreated }) {
@@ -290,7 +419,8 @@ function CreateDocumentView({ docType, onClose, onCreated }) {
         {docType.itemMode === 'invoice' && <InvoiceForm onGenerate={handleGenerate} loading={loading} settings={settings} />}
         {docType.itemMode === 'waybill' && <WaybillForm onGenerate={handleGenerate} loading={loading} settings={settings} />}
         {docType.itemMode === 'act' && <ActForm onGenerate={handleGenerate} loading={loading} settings={settings} />}
-        {!docType.hasItems && <SimpleForm docType={docType} onGenerate={handleGenerate} loading={loading} />}
+        {docType.itemMode === 'contract' && <ContractForm onGenerate={handleGenerate} loading={loading} settings={settings} />}
+        {docType.itemMode === 'payslip' && <PayslipForm onGenerate={handleGenerate} loading={loading} />}
       </div>
       {error && <div className="alert alert-warning" style={{ marginBottom: 24 }}>{error}</div>}
       {preview && (
@@ -380,7 +510,7 @@ export default function DocumentsPage() {
                 <div style={{ flex: 1 }}>
                   <div style={{ fontWeight: 600, fontSize: 13 }}>{t.label}</div>
                   <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                    {t.hasItems ? 'Таблица товаров/услуг' : 'Через ИИ'}
+                    {t.desc}
                   </div>
                 </div>
               </button>

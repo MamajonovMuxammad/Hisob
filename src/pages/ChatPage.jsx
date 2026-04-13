@@ -4,10 +4,9 @@ import remarkGfm from 'remark-gfm'
 import { supabase } from '../lib/supabase'
 import DocumentCard from '../components/DocumentCard'
 import { useToast } from '../components/Toast'
-import { downloadHtmlAsPdf } from '../lib/generatePdf'
 import {
   Bot, User, Plus, Trash2, PanelLeftClose, PanelLeftOpen,
-  Paperclip, Send, FileText, Image, Download, MessageSquare,
+  Paperclip, Send, FileText, MessageSquare,
   FileUp, Sparkles,
 } from 'lucide-react'
 
@@ -119,7 +118,6 @@ function FileChip({ file, onRemove, compact }) {
 function Message({ msg, onAction }) {
   const isAi = msg.role === 'ai'
   const parsed = isAi ? parseAIResponse(msg.text) : { type: 'text', plainText: msg.text, actions: [] }
-  const ref = useRef(null)
 
   return (
     <div className="fade-up" style={{
@@ -142,32 +140,20 @@ function Message({ msg, onAction }) {
           </div>
         )}
 
-        {(parsed.plainText || parsed.type === 'document') && (
-          <div ref={ref} style={{
+        {parsed.type === 'document' && (
+          <DocumentCard doc={parsed.data} />
+        )}
+
+        {parsed.plainText && (
+          <div style={{
             background: isAi ? 'var(--bg-card)' : 'var(--gradient-primary)',
             border: `1px solid ${isAi ? 'var(--border)' : 'transparent'}`,
             borderRadius: isAi ? '4px 16px 16px 16px' : '16px 4px 16px 16px',
             padding: '14px 18px',
           }}>
-            {parsed.type === 'document' && <DocumentCard doc={parsed.data} />}
-
-            {parsed.plainText && (
-              <div className="markdown-body" style={{ fontSize: 14, lineHeight: 1.7 }}>
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{parsed.plainText}</ReactMarkdown>
-              </div>
-            )}
-
-            {isAi && parsed.plainText && (
-              <div style={{ marginTop: 8 }}>
-                <button onClick={() => {
-                  const el = ref.current?.querySelector('.markdown-body')
-                  if (!el) return
-                  downloadHtmlAsPdf(el, 'hisob_ai.pdf')
-                }} className="btn-icon" style={{ fontSize: 11, padding: '3px 8px', gap: 4 }}>
-                  <Download size={12} /> PDF
-                </button>
-              </div>
-            )}
+            <div className="markdown-body" style={{ fontSize: 14, lineHeight: 1.7 }}>
+              <ReactMarkdown remarkPlugins={[remarkGfm]}>{parsed.plainText}</ReactMarkdown>
+            </div>
           </div>
         )}
 

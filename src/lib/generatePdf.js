@@ -152,6 +152,25 @@ const PDF_STYLES = `
     font-size: 10px;
     color: #aaa;
   }
+  .section-block {
+    margin-bottom: 18px;
+    page-break-inside: avoid;
+  }
+  .section-title {
+    font-size: 13px;
+    font-weight: 800;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #ddd;
+    color: #1a1a1a;
+  }
+  .section-content {
+    font-size: 12px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    color: #333;
+  }
 `
 
 function buildDocumentHtml(doc) {
@@ -173,6 +192,16 @@ function buildDocumentHtml(doc) {
       html += `<tr><td>${escHtml(k)}</td><td>${escHtml(v)}</td></tr>`
     }
     html += `</table>`
+  }
+
+  // Sections (for contracts)
+  if (doc.sections?.length > 0) {
+    for (const sec of doc.sections) {
+      html += `<div class="section-block">`
+      html += `<div class="section-title">${escHtml(sec.title)}</div>`
+      html += `<div class="section-content">${escHtml(sec.content)}</div>`
+      html += `</div>`
+    }
   }
 
   // Items table

@@ -61,6 +61,21 @@ export default function DocumentCard({ doc }) {
         </div>
       )}
 
+      {doc.sections?.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 14 }}>
+          {doc.sections.map((sec, i) => (
+            <div key={i}>
+              <h4 style={{ fontSize: 13, fontWeight: 700, color: 'var(--accent)', marginBottom: 6, paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>
+                {sec.title}
+              </h4>
+              <div style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.7, whiteSpace: 'pre-wrap' }}>
+                {sec.content}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {hasItems && (
         <div style={{ overflowX: 'auto', marginBottom: 14, borderRadius: 'var(--radius-sm)', border: '1px solid var(--border)' }}>
           {isPayroll ? (
@@ -157,6 +172,12 @@ function buildPlainText(doc) {
   if (doc.date) t += `Дата: ${doc.date}\n`
   t += '\n'
   for (const [k, v] of Object.entries(doc.fields || {})) t += `${k}: ${v}\n`
+  if (doc.sections?.length) {
+    t += '\n'
+    for (const sec of doc.sections) {
+      t += `${sec.title}\n${sec.content}\n\n`
+    }
+  }
   if (doc.items?.length) {
     t += '\n'
     if (doc.type === 'payroll') {
